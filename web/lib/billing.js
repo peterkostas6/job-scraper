@@ -12,7 +12,8 @@ export const canManageSubscription = (user) => Boolean(user?.publicMetadata?.str
 // website instead, since Apple doesn't allow links to outside payment pages in the app.
 export async function openBillingPortal() {
   const meta = (typeof window !== "undefined" && window.Clerk?.user?.publicMetadata) || {};
-  if (meta.appStoreActive && !meta.stripeCustomerId) {
+  // In the app, anyone not paying through Stripe pays through Apple.
+  if ((meta.appStoreActive || isApp()) && !meta.stripeCustomerId) {
     if (isApp()) window.location.href = APPLE_SUBSCRIPTIONS;
     else alert("You subscribed in the iPhone app. To manage it, open Settings on your iPhone, tap your name, then Subscriptions.");
     return;

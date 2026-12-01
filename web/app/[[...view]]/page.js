@@ -2488,7 +2488,7 @@ export default function Home() {
             <div className="acct-list">
               {!isSubscribed && !inApp && <Link href="/pricing" className="acct-upgrade" onClick={() => capture("account_upgrade_clicked")}>Get Premium <span>${PLANS.monthly.price}/mo</span></Link>}
               {isSignedIn && !appOnly && <button onClick={() => clerk.openUserProfile()}>Account settings</button>}
-              {isSignedIn && canManageSubscription(user) && <button onClick={openBillingPortal}>Manage subscription</button>}
+              {isSignedIn && (canManageSubscription(user) || inApp) && <button onClick={openBillingPortal}>Manage subscription</button>}
               {inApp && <Link href="/privacy">Privacy Policy</Link>}
               {inApp && <Link href="/terms">Terms of Service</Link>}
               {inApp && <a href="mailto:pete@petespostings.com" onClick={() => capture("contact_clicked", { where: "app_settings" })}>Contact</a>}

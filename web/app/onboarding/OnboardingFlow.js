@@ -5,7 +5,7 @@
 // the hard paywall and turning on alerts. There's no account to make: paying (or restoring a
 // purchase) signs them in to an app-only account tied to the purchase (app/api/app/session).
 // Answers are kept on the phone until then, in the same shape as the website's alert settings.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClerk, useUser, useSignIn } from "@clerk/nextjs";
 import { purchasesReady, getPremiumPackage, buyPremium, restorePremium, linkPurchaseToAccount, purchasesAppUserId, enablePush } from "@/lib/native";
@@ -57,6 +57,8 @@ export default function OnboardingFlow() {
   const [restored, setRestored] = useState(false);
   const [jobs, setJobs] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Signing in after payment carries on behind the alerts screen; leaving it waits for that.
+  const entering = useRef(Promise.resolve());
   const [note, setNote] = useState("");
   const [typed, setTyped] = useState(0); // letters of the welcome shown so far
 
@@ -128,7 +130,11 @@ export default function OnboardingFlow() {
     if (step === "signin") { if (paid) finish(); else go("paywall"); return; }
   }, [restored, isLoaded, isSignedIn, step]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const go = (s) => { setNote(""); setStep(s); window.scrollTo(0, 0); };
+  const go = (s) => {
+    setNote(""); setStep(s); window.scrollTo(0, 0);
+    // The alerts screen is tappable right away, not greyed out while sign-in finishes.
+    if (s === "notify") setBusy(false);
+  };
   const set = (patch) => setAnswers((a) => ({ ...a, ...patch }));
   const toggleBank = (k) => set({ banks: answers.banks.includes(k) ? answers.banks.filter((x) => x !== k) : [...answers.banks, k] });
   const toggleLevel = (k) => set({ levels: answers.levels.includes(k) ? answers.levels.filter((x) => x !== k) : [...answers.levels, k] });
@@ -174,8 +180,12 @@ export default function OnboardingFlow() {
     const fresh = data.created || fromSurvey;
     // Move on before the session lands, so the "already paid" check doesn't skip notifications.
     if (fresh) go("notify");
-    const attempt = await clerkSignIn.create({ strategy: "ticket", ticket: data.token });
-    await setActive({ session: attempt.createdSessionId });
+    const signingIn = (async () => {
+      const attempt = await clerkSignIn.create({ strategy: "ticket", ticket: data.token });
+      await setActive({ session: attempt.createdSessionId });
+    })();
+    entering.current = signingIn.catch(() => {});
+    await signingIn;
     capture(data.created ? "app_member_created" : "app_member_signed_in", { test });
     // RevenueCat now files this phone's purchase under the account, so renewals and
     // cancellations reach it (lib/app-store.js, the RevenueCat webhook).
@@ -228,7 +238,8 @@ export default function OnboardingFlow() {
     setBusy(false);
   }
 
-  function finish() {
+  async function finish() {
+    await entering.current;
     // The app tour runs once on the jobs screen, the first time someone gets past onboarding.
     try {
       localStorage.removeItem(STORAGE_KEY);

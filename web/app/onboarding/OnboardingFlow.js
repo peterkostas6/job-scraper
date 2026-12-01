@@ -407,9 +407,9 @@ export default function OnboardingFlow() {
       <div className="ob-mid">
         <div className="ob-center">
           <p className="ob-kicker">Timing is everything</p>
-          <h1 className="ob-h1">Early applicants land <span className="ob-hl">more</span> interviews</h1>
-          <div className="ob-bars" role="img" aria-label="Applying in the first few hours lands more interviews than applying 2 days later">
-            <div className="ob-bar-col"><span className="ob-bar ob-bar-win" /><small>First few hours</small></div>
+          <h1 className="ob-h1">Early applicants land <span className="ob-hl">2.3x</span> more interviews</h1>
+          <div className="ob-bars" role="img" aria-label="Applying in the first few hours: 2.3 times the interviews of applying 2 days later">
+            <div className="ob-bar-col"><b className="tnum">2.3x</b><span className="ob-bar ob-bar-win" /><small>First few hours</small></div>
             <div className="ob-bar-col"><span className="ob-bar ob-bar-late" /><small>2 days later</small></div>
           </div>
         </div>

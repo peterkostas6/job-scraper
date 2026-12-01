@@ -39,7 +39,7 @@ export async function deleteAccount(clerk) {
   const meta = clerk?.user?.publicMetadata || {};
   const apple = meta.appStoreActive === true;
   const ok = window.confirm(
-    "Delete your Pete's Postings account? Your saved jobs, alert settings and account are removed for good." +
+    "Delete your Pete's Postings account? This permanently deletes your account, saved jobs and alert settings. It cannot be undone." +
     (apple ? "\n\nYour subscription is billed by Apple: cancel it in Settings > your name > Subscriptions, or Apple keeps charging." : meta.stripeCustomerId ? "\n\nYour Premium subscription will be cancelled." : "")
   );
   if (!ok) return;

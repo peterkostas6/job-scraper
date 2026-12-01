@@ -2499,7 +2499,7 @@ export default function Home() {
                 if (inApp) { try { localStorage.removeItem("pp-onboarding-v1"); localStorage.removeItem("pp_test_premium"); } catch {} }
                 clerk.signOut({ redirectUrl: inApp ? "/onboarding?step=signin" : "/jobs" });
               }}>Sign out</button>}
-              {isSignedIn && isApp() && <button className="acct-out" onClick={() => deleteAccount(clerk)}>{appOnly ? "Delete my data" : "Delete account"}</button>}
+              {isSignedIn && isApp() && <button className="acct-out" onClick={() => deleteAccount(clerk)}>Delete account</button>}
             </div>
           </div>
         </div>

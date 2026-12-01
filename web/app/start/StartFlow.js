@@ -91,7 +91,25 @@ export default function StartFlow({ embedded = false, openSignal = 0, setup = fa
         if (saved.smsConsent) setSmsConsent(true);
       }
     } catch {}
-    setRestored(true);
+    // From the "finish setting up" email (/start?resume=<id>): their saved answers, opened at the last step.
+    const resume = new URL(window.location.href).searchParams.get("resume");
+    if (!resume) { setRestored(true); return; }
+    window.history.replaceState(null, "", "/start");
+    capture("start_resumed_from_email");
+    fetch(`/api/start-lead?id=${encodeURIComponent(resume)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((lead) => {
+        if (!lead) return;
+        if (lead.answers) setAnswers(Object.fromEntries(Object.entries(EMPTY).map(([k, v]) => [k, lead.answers[k] ?? v])));
+        if (lead.email) setEmail(lead.email);
+        if (lead.phone) setPhone(lead.phone);
+        if (lead.smsConsent) setSmsConsent(true);
+        setReached(4);
+        setActive(4);
+        scrollTarget.current = 4;
+      })
+      .catch(() => {})
+      .finally(() => setRestored(true));
   }, []);
   useEffect(() => {
     if (!restored) return;
@@ -206,6 +224,15 @@ export default function StartFlow({ embedded = false, openSignal = 0, setup = fa
     if (hasPhone && !validPhone(phone)) { setContactError("Enter a 10-digit US mobile number."); return; }
     if (hasPhone && !smsConsent) { setContactError("Check the box to agree to texts."); return; }
     capture("start_contact_entered", { signedIn: Boolean(isSignedIn) });
+    // Kept so one reminder email can bring them back if they don't finish the account.
+    if (!isSignedIn && hasEmail) {
+      fetch("/api/start-lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), phone, smsConsent, answers, summary: describe(answers) }),
+        keepalive: true,
+      }).catch(() => {});
+    }
     startFree();
   }
 
@@ -263,7 +290,11 @@ export default function StartFlow({ embedded = false, openSignal = 0, setup = fa
   function startFree() {
     if (isSignedIn) { turnOnTexts(); return; }
     capture("start_signup_opened");
-    clerk.openSignUp({ forceRedirectUrl: "/start?finish=1", signInForceRedirectUrl: "/start?finish=1" });
+    // The email they just typed is filled in, so they don't type it twice.
+    clerk.openSignUp({
+      forceRedirectUrl: "/start?finish=1", signInForceRedirectUrl: "/start?finish=1",
+      ...(validEmail(email) && { initialValues: { emailAddress: email.trim() } }),
+    });
   }
 
   async function turnOnTexts() {

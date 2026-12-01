@@ -288,3 +288,27 @@ export function newMemberEmail({ subject, heading, rows }) {
 
 function truncate(s, n) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 function formatPhone(p) { const d = String(p).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p; }
+
+// ---------- Finish setting up (one reminder to someone who stopped at /start's sign-up step) ----------
+export function startReminderEmail({ summary, resumeUrl, unsubscribeUrl: unsub }) {
+  const subject = "Your job alerts are almost ready";
+  const what = summary ? `alerts for ${escapeHtml(summary)}` : "your job alerts";
+  const footer = { reason: "You get this one-time email because you entered your email while setting up alerts on Pete&rsquo;s Postings.", unsubscribeUrl: unsub };
+  const html = layout({
+    title: subject,
+    preheader: "One step left: make your free account and the alerts turn on.",
+    heading: "One step left",
+    intro: `You picked your firms, roles and location, but didn&rsquo;t finish making your account, so ${what} aren&rsquo;t on yet. Your answers are saved. Finishing takes a few seconds.`,
+    cta: { label: "Finish setting up", url: resumeUrl },
+    outro: "Roles fill fast, and the alert is how you hear about one the moment it posts. Questions? Reply and it reaches Pete directly.",
+    footer,
+  });
+  const text = textVersion([
+    "One step left",
+    "",
+    `You picked your firms, roles and location, but didn't finish making your account, so ${summary ? `alerts for ${summary}` : "your job alerts"} aren't on yet. Your answers are saved.`,
+    "",
+    `Finish setting up: ${resumeUrl}`,
+  ], footer);
+  return { subject, html, text };
+}

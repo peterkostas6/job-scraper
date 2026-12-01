@@ -1,6 +1,6 @@
 "use client";
 
-import { useNavMenuLock, usePullToRefresh } from "@/lib/use-nav-menu";
+import { useNavMenuLock } from "@/lib/use-nav-menu";
 import { useState, useEffect, useRef } from "react";
 import { useRouter, usePathname, notFound } from "next/navigation";
 import { useUser, useClerk, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
@@ -17,9 +17,13 @@ import { capture } from "@/lib/analytics";
 import { useTrackSignup } from "@/lib/use-track-signup";
 import { PLANS, PLAN_KEYS, planPrice } from "@/lib/plans";
 import { trialFor } from "@/lib/alert-trial-days";
-import { openBillingPortal } from "@/lib/billing";
+import { openBillingPortal, canManageSubscription, deleteAccount } from "@/lib/billing";
+import { isApp } from "@/lib/app-access";
+import { isAppOnly } from "@/lib/app-user";
+import { enablePush, pushPermission, openAppSettings } from "@/lib/native";
 import StartFlow from "@/app/start/StartFlow";
 import AlertsPanel from "./AlertsPanel";
+import RequestPage from "./RequestPage";
 import { FIRM_LABEL } from "@/lib/firms";
 
 const FREE_BANKS = new Set(Object.keys(ALL_FIRMS));
@@ -68,6 +72,20 @@ function formatRelativeDate(effectiveTime, hasActualDate) {
 
 // "Sep 18" from the bank's posted date, or "Sep 18, 9:55 PM" when all we have is the
 // minute our cron first saw it. Banks publish a date, not a time, so the date alone is honest.
+// The app's Jobs list is split into these, newest first; each can be folded away.
+const TIME_SECTIONS = [["today", "Today"], ["yesterday", "Yesterday"], ["week", "This week"], ["month", "This month"], ["older", "Older than a month"]];
+const DAY = 864e5;
+function timeSection(job, todayStart) {
+  const t = postedAt(job);
+  if (t >= todayStart) return "today";
+  if (t >= todayStart - DAY) return "yesterday";
+  if (t >= todayStart - 6 * DAY) return "week";
+  if (t >= todayStart - 29 * DAY) return "month";
+  return "older";
+}
+// The Posted filter (app): how far back to look.
+const POSTED_OPTIONS = [["any", "Any time"], ["today", "Today"], ["week", "This week"], ["month", "This month"]];
+
 function formatPostedAt(job) {
   if (job.postedDate) {
     return new Date(job.postedDate).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -156,7 +174,7 @@ function ProWelcomeModal({ onClose, onSetupAlerts, activated, timedOut }) {
 }
 
 // Alert settings before anything is loaded; saved settings are merged over these.
-const NOTIF_DEFAULTS = { enabled: false, banks: [], categories: [], jobType: "all", smsEnabled: false, phoneNumber: "", smsConsent: false, location: "" };
+const NOTIF_DEFAULTS = { enabled: false, banks: [], categories: [], jobType: "all", smsEnabled: false, phoneNumber: "", smsConsent: false, location: "", pushEnabled: false };
 const alertSettingsKey = (p) => JSON.stringify(Object.keys(NOTIF_DEFAULTS).map((k) => p?.[k] ?? null));
 
 // ---- HOMEPAGE ----
@@ -1330,6 +1348,8 @@ function NewPostingsView({ isSubscribed, isSignedIn, data, loading, onSetupAlert
 }
 
 // ---- MAIN ----
+const SAME_PAGE_PATHS = new Set(["/jobs", "/recent", "/saved", "/notifications", "/request"]);
+
 export default function Home() {
   const { isSignedIn, isLoaded, user } = useUser();
   const clerk = useClerk();
@@ -1364,8 +1384,10 @@ export default function Home() {
   const [locationFilter, setLocationFilter] = useState("");
   const [allJobs, setAllJobs] = useState([]);
   // Pull-to-refresh (phones) bumps this; the job loaders below re-run when it changes.
-  const [refreshKey, setRefreshKey] = useState(0);
   const [accountOpen, setAccountOpen] = useState(false);
+  // App Settings sheet: iOS notification permission ("granted" | "denied" | "prompt"), and a busy flag.
+  const [pushPerm, setPushPerm] = useState(null);
+  const [pushBusy, setPushBusy] = useState(false);
   useNavMenuLock(accountOpen, () => setAccountOpen(false));
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1375,6 +1397,11 @@ export default function Home() {
   const justSavedTimer = useRef(null);
   const [bookmarks, setBookmarks] = useState(new Set());
   const [savedJobs, setSavedJobs] = useState([]);
+  // Saved tab: "Email me these" (idle | sending | sent | error message).
+  const [savedEmailState, setSavedEmailState] = useState("idle");
+  // App-only members have no email on file: "Email me these" asks where to send them.
+  const appOnly = isAppOnly(user);
+  const [savedEmailTo, setSavedEmailTo] = useState(null); // null = not asking; string = the typed address
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("");
   // Browse analytics: one event per search (after typing pauses), filter change, and bank switch.
@@ -1457,6 +1484,9 @@ export default function Home() {
   const [savedNotifPrefs, setSavedNotifPrefs] = useState(null);
   const [openAlertRow, setOpenAlertRow] = useState(null);
   const [editingPhone, setEditingPhone] = useState(false);
+  // Inside the iPhone app alerts are push notifications: no texts, no SMS wording.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => setInApp(isApp()), []);
   const [companyRequest, setCompanyRequest] = useState("");
   const [companyRequestStatus, setCompanyRequestStatus] = useState(null); // null | "sending" | "sent" | error message
   const [showCompanyRequest, setShowCompanyRequest] = useState(false);
@@ -1497,9 +1527,11 @@ export default function Home() {
   // setView* functions keep the old call sites working by collecting the flags a handler
   // sets, then pushing the matching route once the handler finishes.
   const pathname = usePathname();
-  const VIEW_BY_PATH = { "/": "home", "/jobs": "browse", "/recent": "recent", "/saved": "saved", "/notifications": "notifications", "/about": "about" };
+  const VIEW_BY_PATH = { "/": "home", "/jobs": "browse", "/recent": "recent", "/saved": "saved", "/notifications": "notifications", "/about": "about", "/request": "request" };
   const routeView = VIEW_BY_PATH[pathname];
-  const view = routeView || "browse";
+  // /request is the app's Request tab; the website asks in a pop-up instead, so there it's Jobs.
+  const view = routeView === "request" && !inApp ? "browse" : routeView || "browse";
+  const viewRequest = view === "request";
   const viewHome = view === "home";
   const viewAbout = view === "about";
   const viewNewPostings = view === "recent";
@@ -1514,11 +1546,20 @@ export default function Home() {
         const f = pendingView.current;
         pendingView.current = null;
         const target = f.home ? "/" : f.about ? "/about" : f.recent ? "/recent" : f.notifications ? "/notifications" : f.saved ? "/saved" : "/jobs";
-        if (target !== pathname) router.push(target);
+        if (target !== pathname) goView(target);
       });
     }
     pendingView.current[key] = value;
   }
+  // Jobs, Recent, Saved and Alerts are one page: switching between them only changes the address
+  // (history.pushState, which Next keeps in step with usePathname), so the page and its loaded
+  // jobs stay put instead of being rebuilt and re-downloaded on every switch.
+  function goView(target) {
+    if (SAME_PAGE_PATHS.has(target) && SAME_PAGE_PATHS.has(pathname)) window.history.pushState(null, "", target);
+    else router.push(target);
+  }
+  // The app has no Recent tab: Jobs already lists everything, newest first.
+  useEffect(() => { if (inApp && viewNewPostings) goView("/jobs"); }, [inApp, viewNewPostings]); // eslint-disable-line react-hooks/exhaustive-deps
   const setViewHome = (v) => queueView("home", v);
   const setViewAbout = (v) => queueView("about", v);
   const setViewNewPostings = (v) => queueView("recent", v);
@@ -1531,6 +1572,15 @@ export default function Home() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   // Phones: the /jobs filter panel (bank, type, city) that slides up from the bottom.
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  useEffect(() => { if (filterSheetOpen) setSaveFiltersToPrefs(false); }, [filterSheetOpen]);
+  const [postedFilter, setPostedFilter] = useState("any");
+  // App filter sheet: "Save to my preferences" (off each time the sheet opens) and its save status.
+  const [saveFiltersToPrefs, setSaveFiltersToPrefs] = useState(false);
+  const [filtersSaving, setFiltersSaving] = useState(false);
+  // App Jobs list: which time sections are open, and how many rows each shows.
+  // null = the default: only the newest section that has roles is open (Today, else the next one).
+  const [openSections, setOpenSections] = useState(null);
+  const [sectionShown, setSectionShown] = useState({});
   // Jakob's law: Escape closes the filter panel like every other sheet on the web.
   useEffect(() => {
     if (!filterSheetOpen) return;
@@ -1619,11 +1669,12 @@ export default function Home() {
         setError(err.message);
         setLoading(false);
       });
-  }, [isLoaded, refreshKey]);
+  }, [isLoaded]);
 
   // Fetch recent postings data when that view is opened
   useEffect(() => {
-    if (!viewNewPostings) return;
+    // Premium's Recent is the Jobs list (already loaded); only the locked preview needs this.
+    if (!viewNewPostings || (isSignedIn && isSubscribed)) return;
     setNewPostingsLoading(true);
     fetch("/api/jobs-new")
       .then((res) => res.json())
@@ -1632,7 +1683,7 @@ export default function Home() {
       })
       .catch(() => {})
       .finally(() => setNewPostingsLoading(false));
-  }, [viewNewPostings, refreshKey]);
+  }, [viewNewPostings, isSignedIn, isSubscribed]);
 
   // Show the active bank's jobs from the loaded list
   useEffect(() => {
@@ -1647,7 +1698,8 @@ export default function Home() {
     setShowSavedOnly(false);
 
     // Roles from the last 48 hours are what Pro unlocks (Recent Postings), so Browse leaves them out for everyone else.
-    const isPro = isSignedIn && isSubscribed;
+    // Everyone in the app has paid (hard paywall), so the app never holds the newest roles back.
+    const isPro = (isSignedIn && isSubscribed) || inApp;
     const bankJobs = (activeBank === "all"
       ? allJobs.filter((job) => FREE_BANKS.has(job.bankKey) || isPro)
       : allJobs.filter((job) => job.bankKey === activeBank)
@@ -1656,7 +1708,7 @@ export default function Home() {
 
     const cats = [...new Set(bankJobs.map((job) => job.category).filter(Boolean))].sort();
     setAvailableCategories(cats);
-  }, [activeBank, allJobs, isSignedIn, isSubscribed]);
+  }, [activeBank, allJobs, isSignedIn, isSubscribed, inApp]);
 
   function toggleBookmark(e, job) {
     e.preventDefault();
@@ -1728,7 +1780,7 @@ export default function Home() {
     .filter((job) => matchesAlertPrefs(job, { ...notifPrefs, location: (notifPrefs.location || "").trim() }))
     .sort((x, y) => postedAt(y) - postedAt(x));
   const notifDirty = savedNotifPrefs !== null && alertSettingsKey(notifPrefs) !== alertSettingsKey(savedNotifPrefs);
-  const alertsOn = Boolean(savedNotifPrefs && (savedNotifPrefs.enabled || savedNotifPrefs.smsEnabled));
+  const alertsOn = Boolean(savedNotifPrefs && (savedNotifPrefs.enabled || savedNotifPrefs.smsEnabled || savedNotifPrefs.pushEnabled));
   // Alerts are free, so anyone signed in with alerts on (or on Premium) gets the settings page.
   // Texted / viewed / applied per job, from Postgres, shown on the Browse rows.
   useEffect(() => {
@@ -1736,7 +1788,6 @@ export default function Home() {
     fetch("/api/job-status").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.statuses) setJobStatus(d.statuses); }).catch(() => {});
   }, [isSignedIn]);
   // There is no Alerts page any more: alerts are a panel on Browse. Signed out, alerts start at /start.
-  usePullToRefresh(!viewHome && !viewAbout, () => { setRefreshKey((k) => k + 1); capture("pull_to_refresh"); });
 
   function openAlerts() {
     if (!isSignedIn) { router.push("/start"); return; }
@@ -1840,28 +1891,36 @@ export default function Home() {
   const okType = (job) => jobType === "all" || typeOf(job) === jobType;
   const okLocation = (job) => locationFilter === "" || (job.cities || []).includes(locationFilter);
   const okCategory = (job) => categoryFilter === "" || (job.category || "") === categoryFilter;
+  const todayStart = new Date().setHours(0, 0, 0, 0);
+  const okPosted = (job) => postedFilter === "any" || postedAt(job) >= todayStart - ({ today: 0, week: 6, month: 29 }[postedFilter] * DAY);
   // Browse shows the roles that match their saved preferences ("My preferences") until they
   // switch to "All roles". For anyone signed in who has saved preferences, alerts on or off.
   const hasAlertPrefs = Boolean(isSignedIn && savedNotifPrefs && (hasSavedPrefs || alertsOn));
   const usePrefs = hasAlertPrefs && browseMode === "mine";
   const matchesMine = (job) => matchesAlertPrefs(job, { ...savedNotifPrefs, location: (savedNotifPrefs.location || "").trim() });
   const okPrefs = (job) => !usePrefs || matchesMine(job);
-  const searched = jobs.filter((job) => (searchQuery === "" || matchesQuery(job, searchQuery)) && okPrefs(job));
-  const filteredJobs = searched.filter((job) => okType(job) && okLocation(job) && okCategory(job));
+  // Recent (Premium): the same Jobs list, filters and look, limited to the last 48 hours and
+  // newest first; each row shows how long ago it posted, in coral. Without Premium, Recent keeps
+  // its locked preview (NewPostingsView).
+  const recentMode = viewNewPostings && isSignedIn && isSubscribed;
+  const okRecent = (job) => !recentMode || isLast48h(job);
+  const searched = jobs.filter((job) => (searchQuery === "" || matchesQuery(job, searchQuery)) && okPrefs(job) && okRecent(job));
+  const filteredJobs = searched.filter((job) => okType(job) && okLocation(job) && okCategory(job) && okPosted(job));
   // Each dropdown counts the jobs left after the OTHER filters, so its numbers always add up to what you'd see.
   const locationOptions = rankCounts(searched.filter((j) => okType(j) && okCategory(j)).flatMap((j) => j.cities || []), MULTI_CITY);
   const typeCounts = Object.fromEntries(rankCounts(searched.filter((j) => okLocation(j) && okCategory(j)).map(typeOf)));
   const categoryOptions = rankCounts(searched.filter((j) => okType(j) && okLocation(j)).map((j) => j.category), "Other");
   const withSelected = (opts, sel) => (sel && !opts.some(([v]) => v === sel) ? [[sel, 0], ...opts] : opts);
 
-  const displayJobs = showSavedOnly ? filteredJobs.filter((job) => bookmarks.has(job.link)) : filteredJobs;
+  const displayJobs = showSavedOnly ? filteredJobs.filter((job) => bookmarks.has(job.link))
+    : recentMode || inApp ? [...filteredJobs].sort((a, b) => postedAt(b) - postedAt(a)) : filteredJobs;
   // A new filter starts the list over at the first 100 rows.
-  useEffect(() => { setShown(100); }, [activeBank, jobType, locationFilter, categoryFilter, searchQuery, showSavedOnly, browseMode]);
+  useEffect(() => { setShown(100); }, [activeBank, jobType, locationFilter, categoryFilter, searchQuery, showSavedOnly, browseMode, recentMode]);
   // Counts for the My preferences | All roles switch, after search and the dropdown filters.
-  const modeBase = hasAlertPrefs ? jobs.filter((job) => (searchQuery === "" || matchesQuery(job, searchQuery)) && okType(job) && okLocation(job) && okCategory(job)) : [];
+  const modeBase = hasAlertPrefs ? jobs.filter((job) => (searchQuery === "" || matchesQuery(job, searchQuery)) && okType(job) && okLocation(job) && okCategory(job) && okPosted(job) && okRecent(job)) : [];
   const mineCount = hasAlertPrefs ? modeBase.filter(matchesMine).length : 0;
   // The roles Browse leaves out without Pro, for the locked rows at the top of the list.
-  const lockedRecent = (isSignedIn && isSubscribed) || showSavedOnly ? [] : allJobs
+  const lockedRecent = (isSignedIn && isSubscribed) || inApp || showSavedOnly ? [] : allJobs
     .filter((j) => isLast48h(j) && (activeBank === "all" || j.bankKey === activeBank))
     .sort((a, b) => postedAt(b) - postedAt(a));
   const savedCount = [...bookmarks].filter((link) => filteredJobs.some((job) => job.link === link)).length;
@@ -1962,12 +2021,139 @@ export default function Home() {
     if (!st || !(st.alertedAt || st.viewedAt || st.appliedAt)) return null;
     return (
       <span className="row-tags">
-        {st.alertedAt && <span className="al-tag al-tag-texted">{st.alertedVia === "email" ? "Emailed you" : "Texted you"}</span>}
+        {st.alertedAt && <span className="al-tag al-tag-texted">{inApp || st.alertedVia === "push" ? "Notified you" : st.alertedVia === "email" ? "Emailed you" : "Texted you"}</span>}
         {st.viewedAt && <span className="al-tag al-tag-viewed">Viewed</span>}
         {st.appliedAt && <span className="al-tag al-tag-applied">Applied</span>}
       </span>
     );
   };
+  // Settings sheet (app): keep the notifications row in step with iPhone Settings, including after
+  // someone comes back from turning them on there.
+  useEffect(() => {
+    if (!inApp || !accountOpen) return;
+    const check = () => pushPermission().then(setPushPerm);
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [inApp, accountOpen]);
+  const pushOn = pushPerm === "granted" && Boolean(savedNotifPrefs?.pushEnabled);
+  async function turnOnPush() {
+    capture("settings_push_tapped", { perm: pushPerm, on: pushOn });
+    // Already on, or iOS said no before (it won't ask twice): iPhone Settings is the place.
+    if (pushOn || pushPerm === "denied") { openAppSettings(); return; }
+    setPushBusy(true);
+    const ok = await enablePush();
+    setPushPerm(await pushPermission());
+    if (ok) {
+      const next = { ...(savedNotifPrefs || notifPrefs), pushEnabled: true };
+      const res = await fetch("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) }).catch(() => null);
+      if (res?.ok) { setNotifPrefs((p) => ({ ...p, pushEnabled: true })); setSavedNotifPrefs(next); setHasSavedPrefs(true); }
+    }
+    setPushBusy(false);
+  }
+
+  // Filter sheet (app): the firm, area, level and city picked become their saved preferences, which
+  // drive their notifications and the My preferences list. "All" saves as no limit. Posted isn't a
+  // preference, so it stays a filter.
+  const filtersAsPrefs = () => ({
+    banks: activeBank === "all" ? [] : [activeBank],
+    categories: categoryFilter ? [categoryFilter] : [],
+    levels: jobType === "all" ? LEVELS.map((l) => l.key) : [jobType],
+    location: locationFilter ? locationFilter.split(",")[0].trim() : "",
+  });
+  const filtersSummary = () => [
+    activeBank === "all" ? "All firms" : ALL_FIRMS[activeBank]?.shortName || ALL_FIRMS[activeBank]?.name || activeBank,
+    categoryFilter || "All areas",
+    jobType === "all" ? "All levels" : LEVEL_LABEL[jobType],
+    locationFilter ? locationFilter.split(",")[0].trim() : "Anywhere",
+  ].join(" \u00b7 ");
+  async function applyFilterSheet() {
+    if (!(inApp && isSignedIn && saveFiltersToPrefs)) { setFilterSheetOpen(false); return; }
+    setFiltersSaving(true);
+    const next = { ...(savedNotifPrefs || notifPrefs), ...filtersAsPrefs() };
+    const res = await fetch("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) }).catch(() => null);
+    setFiltersSaving(false);
+    if (!res?.ok) { alert("Couldn’t save your preferences. Check your connection and try again."); return; }
+    capture("filters_saved_as_prefs", next);
+    setSavedNotifPrefs(next);
+    setNotifPrefs((p) => ({ ...p, ...next }));
+    setHasSavedPrefs(true);
+    // The list now comes from the saved preferences, so the one-off filters are cleared.
+    setActiveBank("all"); setJobType("all"); setLocationFilter(""); setCategoryFilter("");
+    setBrowseMode("mine");
+    setSavedToast(true);
+    setFilterSheetOpen(false);
+  }
+
+  // One row of the Jobs / Saved list. `fresh` (Today in the app) shows how long ago it posted.
+  const renderJobRow = (job, index, fresh) => (
+      <a
+        href={trackedLink(job.link)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="job-row"
+        key={job.link}
+        onClick={(e) => {
+          capture("job_opened", { view: viewingSaved ? "saved" : "browse", bank: job.bank || BANKS[job.bankKey]?.name, category: job.category, title: job.title, position: index + 1, signed_in: Boolean(isSignedIn) });
+          if (isSignedIn) patchJobStatus(job.link, { viewedAt: jobStatus[job.link]?.viewedAt || new Date().toISOString() });
+          // Signed out: a free account first (see SignUpGate).
+          if (isLoaded && !isSignedIn) { e.preventDefault(); askToSignUp("job", { title: job.title, link: job.link, bank: job.bank, bankKey: job.bankKey, location: job.location }); }
+        }}
+      >
+        <span className="job-index">{String(index + 1).padStart(2, "0")}</span>
+        <BankLogo bankKey={job.bankKey} bank={job.bank} size={28} className="job-logo" />
+        <span className="job-title">{job.title}{rowTags(job)}</span>
+        <span className="job-meta-mobile">{inApp
+          ? [job.bank, ((job.cities || [])[0] || cleanLocation(job.location)).split(",")[0], LEVEL_LABEL[jobLevel(job.title)]].filter(Boolean).join(" \u00b7 ")
+          : `${job.bank}${job.location ? ` \u00b7 ${job.location}` : ""}`}</span>
+        <span className="job-location">{job.location || "—"}</span>
+        {recentMode || fresh
+          ? <span className="job-posted job-posted-new tnum">{inApp ? feedAge(job).replace(/ ago$/, "") : feedAge(job)}</span>
+          : <span className="job-posted tnum">{formatPostedAt(job)}</span>}
+        <div className="job-badges">
+          <span className={`job-badge ${jobLevel(job.title) === "intern" ? "badge-intern" : "badge-analyst"}`}>
+            {LEVEL_LABEL[jobLevel(job.title)]}
+          </span>
+        </div>
+        {activeBank === "all" && <span className="new-bank-label">{job.bank}</span>}
+        <button className={`job-bookmark ${bookmarks.has(job.link) ? "job-bookmark-active" : ""}${justSaved === job.link ? " job-bookmark-pop" : ""}`} onClick={(e) => toggleBookmark(e, job)} aria-label={bookmarks.has(job.link) ? "Remove from saved" : "Save job"} aria-pressed={bookmarks.has(job.link)}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill={bookmarks.has(job.link) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+          </svg>
+        </button>
+        <svg className="job-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </a>
+  );
+
+  // The filter sheet's Firm section (first on the website, last in the app).
+  const firmSection = (
+                <div className="mfs-sec">
+                  <div className="mfs-h-row">
+                    <p className="mfs-h">Firm</p>
+                    {!sheetAllBanks && <button className="mfs-more" onClick={() => setSheetAllBanks(true)}>See all {FIRM_COUNT}</button>}
+                  </div>
+                  {sheetAllBanks ? (
+                    <div className="mfs-firms">
+                      <button className={`mfs-bank mfs-chip${activeBank === "all" ? " is-on" : ""}`} onClick={() => setActiveBank("all")}>All firms</button>
+                      <FirmPicker chipClass="mfs-bank mfs-chip" searchClass="firm-search mfs-search" counts={bankCounts} on={(k) => activeBank === k}
+                        onPick={(k) => { setViewingSaved(false); setViewNotifications(false); setViewNewPostings(false); setActiveBank(k); }} />
+                    </div>
+                  ) : (
+                  <div className="mfs-banks mfs-row">
+                    <button className={`mfs-bank mfs-bank-all${activeBank === "all" ? " is-on" : ""}`} onClick={() => setActiveBank("all")}>All</button>
+                    {/* Hick's law + frequency of use: the banks with the most open roles come first, so the first 6 are the likeliest picks */}
+                    {Object.keys(ALL_FIRMS).filter((k) => bankCounts[k] > 0).sort((a, b) => (bankCounts[b] || 0) - (bankCounts[a] || 0)).slice(0, 6).map((key) => (
+                      <button key={key} className={`mfs-bank${activeBank === key ? " is-on" : ""}`} onClick={() => { setViewingSaved(false); setViewNotifications(false); setViewNewPostings(false); setActiveBank(key); }}>
+                        <BankLogo bankKey={key} bank={ALL_FIRMS[key].name} size={18} />{ALL_FIRMS[key].shortName || ALL_FIRMS[key].name}
+                      </button>
+                    ))}
+                  </div>
+                  )}
+                </div>
+  );
+
   // The Alerts button that sits with the filters.
   const alertsButton = (cls) => (
     <button className={`${cls}${alertsPanelOpen ? " is-open" : ""}`} aria-expanded={alertsPanelOpen} onClick={() => (alertsPanelOpen ? setAlertsPanelOpen(false) : openAlerts())}>
@@ -2035,7 +2221,7 @@ export default function Home() {
           Request a company
         </span>
       </button>
-      {user?.publicMetadata?.stripeCustomerId && (
+      {canManageSubscription(user) && (
         <button className="sidebar-item" onClick={openBillingPortal}>
           <span className="sidebar-saved-label">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -2119,10 +2305,21 @@ export default function Home() {
     <>
       <nav>
         <div className="nav-inner">
-          <Link href="/" className="logo logo-link" aria-label="Pete's Postings home">
+          {/* App: the logo goes straight to Jobs on this page (the website's home isn't in the app,
+              and going through it reloaded the page). Already on Jobs: back to the top. */}
+          <Link href={inApp ? "/jobs" : "/"} className="logo logo-link" aria-label={inApp ? "Jobs" : "Pete's Postings home"}
+            onClick={(e) => {
+              if (!inApp) return;
+              e.preventDefault();
+              setAlertsPanelOpen(false);
+              if (pathname === "/jobs") window.scrollTo({ top: 0, behavior: "smooth" });
+              else { goView("/jobs"); window.scrollTo(0, 0); }
+            }}>
             <img src="/logo-mark.svg" alt="" className="logo-icon" width="24" height="24" />
             <span className="logo-text">Pete&rsquo;s Postings</span>
           </Link>
+          {/* Phones with the tab bar: the page's name, centered (logo mark on the left). */}
+          {!viewHome && !(inApp && view === "browse" && !alertsPanelOpen) && <span className="nav-title" aria-hidden="true">{alertsPanelOpen ? (inApp ? "My Preferences" : "Alerts") : viewNewPostings ? "Recent" : viewRequest ? "Request" : viewingSaved ? "Saved" : "Jobs"}</span>}
           <div className={`nav-center${navMenuOpen ? " nav-center-open" : ""}`} onClick={() => setNavMenuOpen(false)}>
             <Link href="/jobs" className={`nav-link${view === "browse" ? " nav-link-active" : ""}`}>Browse Jobs</Link>
             <Link
@@ -2156,10 +2353,10 @@ export default function Home() {
             {!isLoaded ? null : isSignedIn ? (
               <>
               {savedNotifPrefs !== null && !alertsOn && !alertsPanelOpen && (
-                <button className="nav-cta" onClick={() => { capture("home_cta_clicked", { where: "nav_signed_in" }); openAlerts(); }}>Get SMS alerts</button>
+                <button className="nav-cta" onClick={() => { capture("home_cta_clicked", { where: "nav_signed_in" }); openAlerts(); }}>{inApp ? "Turn on alerts" : "Get SMS alerts"}</button>
               )}
               <UserButton>
-                {user?.publicMetadata?.stripeCustomerId && (
+                {canManageSubscription(user) && (
                   <UserButton.MenuItems>
                     <UserButton.Action label="Manage subscription" labelIcon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>} onClick={openBillingPortal} />
                   </UserButton.MenuItems>
@@ -2177,10 +2374,11 @@ export default function Home() {
           </div>
           {/* Phones (pages with the tab bar): account top right, like every app's header. */}
           {/* Signed out: set up alerts (the sign-up path). Signed in but not paying: upgrade. */}
-          {!viewHome && isLoaded && !isSignedIn && (
+          {/* Never in the app: everyone there has an account and has paid (through Apple). */}
+          {!inApp && !viewHome && isLoaded && !isSignedIn && (
             <Link href="/start" className="nav-upgrade" onClick={() => capture("home_cta_clicked", { where: "nav_phone" })}>Set up alerts</Link>
           )}
-          {!viewHome && isLoaded && isSignedIn && !isSubscribed && (
+          {!inApp && !viewHome && isLoaded && isSignedIn && !isSubscribed && (
             <Link href="/pricing" className="nav-upgrade" onClick={() => capture("header_upgrade_clicked")}>Get Premium</Link>
           )}
           {!viewHome && (
@@ -2210,54 +2408,65 @@ export default function Home() {
           left, Account far right, the main action (alerts) raised in the middle. */}
       {/* Not on the landing page (/): that page keeps its own top bar and calls to action. */}
       {!viewHome && <div className="tabbar" role="navigation" aria-label="Main">
-        <Link href="/jobs" className={`tab${view === "browse" && !alertsPanelOpen ? " is-on" : ""}`} aria-current={view === "browse" && !alertsPanelOpen ? "page" : undefined}>
+        <Link href="/jobs" onClick={(e) => { e.preventDefault(); goView("/jobs"); }} className={`tab${view === "browse" && !alertsPanelOpen ? " is-on" : ""}`} aria-current={view === "browse" && !alertsPanelOpen ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18"/></svg>
           <span>Jobs</span>
         </Link>
-        <Link href="/recent" className={`tab${viewNewPostings ? " is-on" : ""}`} aria-current={viewNewPostings ? "page" : undefined}>
+        {!inApp && <Link href="/recent" onClick={(e) => { e.preventDefault(); goView("/recent"); }} className={`tab${viewNewPostings ? " is-on" : ""}`} aria-current={viewNewPostings ? "page" : undefined}>
           {isSignedIn && isSubscribed ? (
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
           ) : (
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           )}
           <span>Recent</span>
-        </Link>
-        <button className={`tab tab-main${alertsPanelOpen ? " is-on" : ""}`} onClick={() => { capture("tabbar_alerts"); openAlerts(); }} aria-label="Text alerts">
+        </Link>}
+        <button data-sheet className={`tab tab-main${alertsPanelOpen ? " is-on" : ""}`} onClick={() => { capture("tabbar_alerts"); openAlerts(); }} aria-label={inApp ? "My Preferences" : "Alerts"}>
           <span className="tab-main-dot">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
           </span>
-          <span>Alerts</span>
+          <span>{inApp ? "My Preferences" : "Alerts"}</span>
         </button>
         <button
           className={`tab${viewingSaved && !viewNotifications ? " is-on" : ""}`}
           onClick={() => {
             if (!isSignedIn) { askToSignUp("save"); return; }
-            setAlertsPanelOpen(false); setViewingSaved(true); setViewNotifications(false); setSearchQuery(""); setLocationFilter(""); setJobType("all");
+            setAlertsPanelOpen(false); setViewNewPostings(false); setViewingSaved(true); setViewNotifications(false); setSearchQuery(""); setLocationFilter(""); setJobType("all");
           }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
           <span>Saved</span>
         </button>
+        {/* App: its own page (switches like Jobs and Saved). Website: a pop-up. */}
         <button
-          className={`tab${showCompanyRequest ? " is-on" : ""}`}
-          onClick={() => { capture("tabbar_request"); if (!isSignedIn) { askToSignUp("request"); return; } setCompanyRequestStatus(null); setShowCompanyRequest(true); }}
+          data-sheet={inApp ? undefined : ""}
+          className={`tab${showCompanyRequest || viewRequest ? " is-on" : ""}`}
+          onClick={() => {
+            capture("tabbar_request");
+            if (!isSignedIn) { askToSignUp("request"); return; }
+            if (inApp) { setAlertsPanelOpen(false); goView("/request"); return; }
+            setCompanyRequestStatus(null); setShowCompanyRequest(true);
+          }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/><path d="M12 8.5v4M10 10.5h4"/></svg>
           <span>Request</span>
         </button>
+        {inApp && <button data-sheet className={`tab${accountOpen ? " is-on" : ""}`} onClick={() => { capture("tabbar_settings"); setAccountOpen(true); }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>}
       </div>}
 
       {accountOpen && (
         <div className="acct-wrap" role="dialog" aria-modal="true" aria-label="Account">
           <button className="acct-shade" aria-label="Close" onClick={() => setAccountOpen(false)} />
-          <div className="acct" onClick={(e) => { if (e.target.closest("a, button")) setAccountOpen(false); }}>
+          <div className="acct" onClick={(e) => { if (e.target.closest("a, button") && !e.target.closest("[data-keep-open]")) setAccountOpen(false); }}>
             <span className="acct-grip" aria-hidden="true" />
             {isSignedIn ? (
               <div className="acct-head">
                 {user?.imageUrl && <img src={user.imageUrl} alt="" />}
                 <div>
-                  <strong>{user?.fullName || user?.primaryEmailAddress?.emailAddress}</strong>
-                  <span>{isSubscribed ? "Premium" : "Free account"}</span>
+                  <strong>{appOnly ? "Premium member" : user?.fullName || user?.primaryEmailAddress?.emailAddress}</strong>
+                  <span>{appOnly ? "Subscribed with your Apple ID" : isSubscribed ? "Premium" : "Free account"}</span>
                 </div>
               </div>
             ) : (
@@ -2266,13 +2475,31 @@ export default function Home() {
                 <button className="acct-secondary" onClick={() => clerk.openSignUp({ forceRedirectUrl: "/start?setup=1" })}>Create account</button>
               </div>
             )}
+            {inApp && isSignedIn && pushPerm !== null && (
+              <button className={`acct-push${pushOn ? " is-on" : ""}`} data-keep-open onClick={turnOnPush} disabled={pushBusy}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                <span className="acct-push-text">
+                  <strong>Notifications</strong>
+                  <small>{pushBusy ? "Asking your iPhone…" : pushOn ? "On. Manage in iPhone Settings" : pushPerm === "denied" ? "Off. Tap to turn on in iPhone Settings" : "Off. Tap to turn on"}</small>
+                </span>
+                <span className="acct-push-pill">{pushOn ? "On" : "Turn on"}</span>
+              </button>
+            )}
             <div className="acct-list">
-              {!isSubscribed && <Link href="/pricing" className="acct-upgrade" onClick={() => capture("account_upgrade_clicked")}>Get Premium <span>${PLANS.monthly.price}/mo</span></Link>}
-              {isSignedIn && <button onClick={() => clerk.openUserProfile()}>Account settings</button>}
-              {isSignedIn && user?.publicMetadata?.stripeCustomerId && <button onClick={openBillingPortal}>Manage subscription</button>}
-              <Link href="/about">About</Link>
-              <Link href="/">Home</Link>
-              {isSignedIn && <button className="acct-out" onClick={() => clerk.signOut({ redirectUrl: "/jobs" })}>Sign out</button>}
+              {!isSubscribed && !inApp && <Link href="/pricing" className="acct-upgrade" onClick={() => capture("account_upgrade_clicked")}>Get Premium <span>${PLANS.monthly.price}/mo</span></Link>}
+              {isSignedIn && !appOnly && <button onClick={() => clerk.openUserProfile()}>Account settings</button>}
+              {isSignedIn && canManageSubscription(user) && <button onClick={openBillingPortal}>Manage subscription</button>}
+              {inApp && <Link href="/privacy">Privacy Policy</Link>}
+              {inApp && <Link href="/terms">Terms of Service</Link>}
+              {inApp && <a href="mailto:pete@petespostings.com" onClick={() => capture("contact_clicked", { where: "app_settings" })}>Contact</a>}
+              {!inApp && <Link href="/about">About</Link>}
+              {!inApp && <Link href="/">Home</Link>}
+              {isSignedIn && !appOnly && <button className="acct-out" onClick={() => {
+                // App: back to the sign-in screen, not wherever onboarding was left (and no test unlock).
+                if (inApp) { try { localStorage.removeItem("pp-onboarding-v1"); localStorage.removeItem("pp_test_premium"); } catch {} }
+                clerk.signOut({ redirectUrl: inApp ? "/onboarding?step=signin" : "/jobs" });
+              }}>Sign out</button>}
+              {isSignedIn && isApp() && <button className="acct-out" onClick={() => deleteAccount(clerk)}>{appOnly ? "Delete my data" : "Delete account"}</button>}
             </div>
           </div>
         </div>
@@ -2291,7 +2518,7 @@ export default function Home() {
         <AboutPage onBrowse={() => router.push("/jobs")} />
       )}
 
-      {viewNewPostings && (
+      {viewNewPostings && !recentMode && (
         <div className="app-layout">
           {/* Mobile top bar — not shown on Recent (Pro gets the filter bar below; everyone else just the locked list) */}
           <div className="mobile-top-bar mobile-top-bar-replaced">
@@ -2363,7 +2590,7 @@ export default function Home() {
             </h1>
 
             {/* Shortcut to alert settings: only until their alerts are on (then it is just noise). */}
-            {!(notifPrefs.smsEnabled || notifPrefs.enabled) && (
+            {!(notifPrefs.smsEnabled || notifPrefs.enabled || notifPrefs.pushEnabled) && (
               <div className="welcome-banner alerts-callout">
                 <div className="alerts-callout-body">
                   <span className="alerts-callout-icon" aria-hidden="true">
@@ -2375,12 +2602,12 @@ export default function Home() {
                     <p className="welcome-title">
                       {isSubscribed && (notifPrefs.smsEnabled || notifPrefs.enabled)
                         ? `Your ${notifPrefs.smsEnabled ? "text" : "email"} alerts are on`
-                        : "Get a text the instant a new job posts"}
+                        : inApp ? "Get notified the instant a new job posts" : "Get a text the instant a new job posts"}
                     </p>
                     <p className="welcome-desc">
                       {isSubscribed && (notifPrefs.smsEnabled || notifPrefs.enabled)
                         ? "Change which banks, roles and cities you hear about."
-                        : "Set up text or email alerts for the banks and roles you want, so you never have to check this page."}
+                        : inApp ? "Turn on notifications for the banks and roles you want, so you never have to check this page." : "Set up text or email alerts for the banks and roles you want, so you never have to check this page."}
                     </p>
                   </div>
                 </div>
@@ -2388,7 +2615,7 @@ export default function Home() {
                   className="alerts-callout-cta"
                   onClick={openAlerts}
                 >
-                  {notifPrefs.smsEnabled || notifPrefs.enabled ? "Edit alerts" : "Set up free alerts"}
+                  {notifPrefs.smsEnabled || notifPrefs.enabled ? "Edit alerts" : inApp ? "Turn on alerts" : "Set up free alerts"}
                 </button>
               </div>
             )}
@@ -2406,7 +2633,11 @@ export default function Home() {
         </div>
       )}
 
-      {!viewHome && !viewAbout && !viewNewPostings && (
+      {viewRequest && (
+        <RequestPage counts={bankCounts} onOpenFirm={(key) => { setActiveBank(key); goView("/jobs"); }} />
+      )}
+
+      {!viewHome && !viewAbout && !viewRequest && (!viewNewPostings || recentMode) && (
         <div className="app-layout">
           {/* Mobile top bar — replaces sidebar on mobile (on /jobs the filter bar replaces it; on Alerts it isn't shown) */}
           <div className={`mobile-top-bar${!viewingSaved || viewNotifications ? " mobile-top-bar-replaced" : ""}`}>
@@ -2460,12 +2691,40 @@ export default function Home() {
             </div>
           </div>
           {/* Phones, /jobs: one filter bar that sums up bank · type · city and opens the filter panel */}
-          {!viewingSaved && (
+          {/* App Jobs header: big title with Filters, the My picks | All roles switch, one-line summary. */}
+          {inApp && !viewingSaved && (() => {
+            const n = (activeBank !== "all") + (jobType !== "all") + Boolean(locationFilter) + Boolean(categoryFilter) + (postedFilter !== "any");
+            const firms = savedNotifPrefs?.banks?.length ? `${savedNotifPrefs.banks.length} ${savedNotifPrefs.banks.length === 1 ? "firm" : "firms"}` : "all firms";
+            const where = (savedNotifPrefs?.location || "").trim() || "anywhere";
+            return (
+              <div className="aj">
+                <div className="aj-top">
+                  <h1 className="aj-title">Jobs</h1>
+                  <button className={`aj-filters${n ? " is-on" : ""}`} onClick={() => setFilterSheetOpen(true)} aria-haspopup="dialog">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+                    Filters{n > 0 && <b> · {n}</b>}
+                  </button>
+                </div>
+                {hasAlertPrefs && !isGatedBank && (
+                  <div className="aj-seg" role="group" aria-label="Which roles to show">
+                    <button aria-pressed={browseMode === "mine"} onClick={() => setBrowseMode("mine")}>My roles</button>
+                    <button aria-pressed={browseMode === "all"} onClick={() => setBrowseMode("all")}>All roles</button>
+                  </div>
+                )}
+                <p className="aj-sum">
+                  {loading ? "Loading roles…"
+                    : usePrefs ? `${displayJobs.length.toLocaleString()} ${displayJobs.length === 1 ? "role matches" : "roles match"} your picks · ${firms}, ${where}`
+                    : `${displayJobs.length.toLocaleString()} open ${displayJobs.length === 1 ? "role" : "roles"}`}
+                </p>
+              </div>
+            );
+          })()}
+          {!viewingSaved && !inApp && (
             <div className="mfb">
               {/* One Filters button (count of active filters); everything is set in the filter sheet. */}
               <div className="mfb-chips" role="group" aria-label="Filters">
                 {(() => {
-                  const n = (activeBank !== "all") + (jobType !== "all") + Boolean(locationFilter) + Boolean(categoryFilter);
+                  const n = (activeBank !== "all") + (jobType !== "all") + Boolean(locationFilter) + Boolean(categoryFilter) + (postedFilter !== "any");
                   const open = () => setFilterSheetOpen(true);
                   return (
                     <>
@@ -2495,29 +2754,7 @@ export default function Home() {
                   <p className="mfs-title">Filters</p>
                   <button className="mfs-x" aria-label="Close filters" onClick={() => setFilterSheetOpen(false)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
                 </div>
-                <div className="mfs-sec">
-                  <div className="mfs-h-row">
-                    <p className="mfs-h">Firm</p>
-                    {!sheetAllBanks && <button className="mfs-more" onClick={() => setSheetAllBanks(true)}>See all {FIRM_COUNT}</button>}
-                  </div>
-                  {sheetAllBanks ? (
-                    <div className="mfs-firms">
-                      <button className={`mfs-bank mfs-chip${activeBank === "all" ? " is-on" : ""}`} onClick={() => setActiveBank("all")}>All firms</button>
-                      <FirmPicker chipClass="mfs-bank mfs-chip" searchClass="firm-search mfs-search" counts={bankCounts} on={(k) => activeBank === k}
-                        onPick={(k) => { setViewingSaved(false); setViewNotifications(false); setViewNewPostings(false); setActiveBank(k); }} />
-                    </div>
-                  ) : (
-                  <div className="mfs-banks mfs-row">
-                    <button className={`mfs-bank mfs-bank-all${activeBank === "all" ? " is-on" : ""}`} onClick={() => setActiveBank("all")}>All</button>
-                    {/* Hick's law + frequency of use: the banks with the most open roles come first, so the first 6 are the likeliest picks */}
-                    {Object.keys(ALL_FIRMS).filter((k) => bankCounts[k] > 0).sort((a, b) => (bankCounts[b] || 0) - (bankCounts[a] || 0)).slice(0, 6).map((key) => (
-                      <button key={key} className={`mfs-bank${activeBank === key ? " is-on" : ""}`} onClick={() => { setViewingSaved(false); setViewNotifications(false); setViewNewPostings(false); setActiveBank(key); }}>
-                        <BankLogo bankKey={key} bank={ALL_FIRMS[key].name} size={18} />{ALL_FIRMS[key].shortName || ALL_FIRMS[key].name}
-                      </button>
-                    ))}
-                  </div>
-                  )}
-                </div>
+                {!inApp && firmSection}
                 {availableCategories.length > 0 && (
                   <div className="mfs-sec">
                     <p className="mfs-h">Area</p>
@@ -2544,10 +2781,30 @@ export default function Home() {
                     {withSelected(locationOptions, locationFilter).map(([loc, n]) => <option key={loc} value={loc}>{loc} ({n})</option>)}
                   </select>
                 </div>
+                {inApp && (
+                  <div className="mfs-sec">
+                    <p className="mfs-h">Posted</p>
+                    <div className="mfs-banks mfs-row mfs-areas mfs-levels">
+                      {POSTED_OPTIONS.map(([key, label]) => (
+                        <button key={key} className={`mfs-bank mfs-bank-all${postedFilter === key ? " is-on" : ""}`} onClick={() => setPostedFilter(key)}>{label}</button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {inApp && firmSection}
+                {inApp && isSignedIn && (
+                  <label className="mfs-saveprefs">
+                    <span className="mfs-saveprefs-text">
+                      <strong>Save to my preferences</strong>
+                      <small>{saveFiltersToPrefs ? `Your notifications and My preferences will use: ${filtersSummary()}` : "Your notifications and the My preferences list use these too"}</small>
+                    </span>
+                    <button type="button" className={`alx-switch${saveFiltersToPrefs ? " is-on" : ""}`} role="switch" aria-checked={saveFiltersToPrefs} aria-label="Save to my preferences" onClick={() => setSaveFiltersToPrefs((v) => !v)}><span /></button>
+                  </label>
+                )}
                 <div className="mfs-foot">
-                  <button className="mfs-clear" onClick={() => { setActiveBank("all"); setJobType("all"); setLocationFilter(""); setCategoryFilter(""); setSearchQuery(""); }}>Clear</button>
-                  <button className="mfs-go" onClick={() => setFilterSheetOpen(false)}>
-                    {isGatedBank ? "Show roles" : `Show ${displayJobs.length} ${displayJobs.length === 1 ? "role" : "roles"}`}
+                  <button className="mfs-clear" onClick={() => { setActiveBank("all"); setJobType("all"); setLocationFilter(""); setCategoryFilter(""); setSearchQuery(""); setPostedFilter("any"); }}>Clear</button>
+                  <button className="mfs-go" onClick={applyFilterSheet} disabled={filtersSaving}>
+                    {filtersSaving ? "Saving…" : inApp && isSignedIn && saveFiltersToPrefs ? "Save and show roles" : isGatedBank ? "Show roles" : `Show ${displayJobs.length} ${displayJobs.length === 1 ? "role" : "roles"}`}
                   </button>
                 </div>
               </div>
@@ -2574,7 +2831,27 @@ export default function Home() {
               <>
                 <div className="results-bar">
                   <span className="results-text">{savedJobs.length} saved {savedJobs.length === 1 ? "job" : "jobs"}</span>
+                  {savedJobs.length > 0 && (
+                    <button className={`saved-email${savedEmailState === "sent" ? " is-sent" : ""}`} disabled={savedEmailState === "sending"} onClick={async () => {
+                      if (appOnly && savedEmailTo === null) { setSavedEmailTo(""); return; }
+                      if (appOnly && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(savedEmailTo.trim())) { setSavedEmailState("Enter an email address to send them to."); return; }
+                      setSavedEmailState("sending");
+                      const res = await fetch("/api/saved-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(appOnly ? { email: savedEmailTo.trim() } : {}) }).catch(() => null);
+                      const data = await res?.json().catch(() => ({}));
+                      capture("saved_emailed", { ok: Boolean(res?.ok), count: savedJobs.length });
+                      setSavedEmailState(res?.ok ? "sent" : data?.error || "Couldn’t send. Try again.");
+                      if (res?.ok) { setSavedEmailTo(null); setTimeout(() => setSavedEmailState("idle"), 4000); }
+                    }}>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{savedEmailState === "sent" ? <path d="M5 12l5 5L20 7"/> : <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></>}</svg>
+                      {savedEmailState === "sending" ? "Sending…" : savedEmailState === "sent" ? "Sent to your email" : appOnly && savedEmailTo !== null ? "Send" : "Email me these"}
+                    </button>
+                  )}
                 </div>
+                {appOnly && savedEmailTo !== null && savedEmailState !== "sent" && (
+                  <input className="saved-email-to" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" autoFocus placeholder="Your email address" aria-label="Email to send your saved roles to"
+                    value={savedEmailTo} onChange={(e) => { setSavedEmailTo(e.target.value); if (!["idle", "sending", "sent"].includes(savedEmailState)) setSavedEmailState("idle"); }} />
+                )}
+                {!["idle", "sending", "sent"].includes(savedEmailState) && <p className="saved-email-error" role="alert">{savedEmailState}</p>}
                 {savedJobs.length === 0 && (
                   <div className="empty-state">
                     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2639,7 +2916,7 @@ export default function Home() {
                     <div className={`filters${mobileFiltersOpen ? " filters-mobile-open" : ""}`}>
                       {/* Desktop: one Filters button (same panel as phones); the dropdowns below are hidden there. */}
                       {(() => {
-                        const n = (activeBank !== "all") + (jobType !== "all") + Boolean(locationFilter) + Boolean(categoryFilter);
+                        const n = (activeBank !== "all") + (jobType !== "all") + Boolean(locationFilter) + Boolean(categoryFilter) + (postedFilter !== "any");
                         return (
                           <button className={`dfb${n ? " is-on" : ""}`} onClick={() => setFilterSheetOpen(true)} aria-haspopup="dialog">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="12" y1="18" x2="20" y2="18"/></svg>
@@ -2754,43 +3031,41 @@ export default function Home() {
                         ))}
                       </div>
                     )}
-                    {displayJobs.slice(0, shown).map((job, index) => (
-                      <a
-                        href={trackedLink(job.link)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="job-row"
-                        key={index}
-                        onClick={(e) => {
-                          capture("job_opened", { view: viewingSaved ? "saved" : "browse", bank: job.bank || BANKS[job.bankKey]?.name, category: job.category, title: job.title, position: index + 1, signed_in: Boolean(isSignedIn) });
-                          if (isSignedIn) patchJobStatus(job.link, { viewedAt: jobStatus[job.link]?.viewedAt || new Date().toISOString() });
-                          // Signed out: a free account first (see SignUpGate).
-                          if (isLoaded && !isSignedIn) { e.preventDefault(); askToSignUp("job", { title: job.title, link: job.link, bank: job.bank, bankKey: job.bankKey, location: job.location }); }
-                        }}
-                      >
-                        <span className="job-index">{String(index + 1).padStart(2, "0")}</span>
-                        <BankLogo bankKey={job.bankKey} bank={job.bank} size={28} className="job-logo" />
-                        <span className="job-title">{job.title}{rowTags(job)}</span>
-                        <span className="job-meta-mobile">{job.bank}{job.location ? ` \u00b7 ${job.location}` : ""}</span>
-                        <span className="job-location">{job.location || "—"}</span>
-                        <span className="job-posted tnum">{formatPostedAt(job)}</span>
-                        <div className="job-badges">
-                          <span className={`job-badge ${jobLevel(job.title) === "intern" ? "badge-intern" : "badge-analyst"}`}>
-                            {LEVEL_LABEL[jobLevel(job.title)]}
-                          </span>
-                        </div>
-                        {activeBank === "all" && <span className="new-bank-label">{job.bank}</span>}
-                        <button className={`job-bookmark ${bookmarks.has(job.link) ? "job-bookmark-active" : ""}${justSaved === job.link ? " job-bookmark-pop" : ""}`} onClick={(e) => toggleBookmark(e, job)} aria-label={bookmarks.has(job.link) ? "Remove from saved" : "Save job"} aria-pressed={bookmarks.has(job.link)}>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill={bookmarks.has(job.link) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-                          </svg>
-                        </button>
-                        <svg className="job-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M5 12h14M12 5l7 7-7 7"/>
-                        </svg>
-                      </a>
-                    ))}
-                    {displayJobs.length > shown && <ShowMore onMore={() => setShown((n) => n + 100)} left={displayJobs.length - shown} />}
+                    {/* App: newest first, in time sections that fold away. Website: one list. */}
+                    {inApp && !viewingSaved ? (() => {
+                      const bySection = {};
+                      displayJobs.forEach((job) => { (bySection[timeSection(job, todayStart)] ||= []).push(job); });
+                      let offset = 0;
+                      const firstKey = TIME_SECTIONS.find(([k]) => bySection[k]?.length)?.[0];
+                      // Today always shows (with a note when it's empty) and starts open, plus the newest section with roles.
+                      const opened = openSections ?? { today: true, [firstKey]: true };
+                      return TIME_SECTIONS.map(([key, label]) => {
+                        const list = bySection[key] || [];
+                        const first = offset; offset += list.length;
+                        if (!list.length && key !== "today") return null;
+                        const open = Boolean(opened[key]);
+                        const limit = sectionShown[key] || 8;
+                        return (
+                          <section key={key} className={`jsec${open ? " is-open" : ""}`} aria-label={label}>
+                            <button className="jsec-head" aria-expanded={open} onClick={() => { setOpenSections({ ...opened, [key]: !open }); capture("jobs_section_toggled", { section: key, open: !open }); }}>
+                              <svg className="jsec-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                              <span className="jsec-label">{label}</span>
+                              <span className={`jsec-n tnum${key === "today" && list.length ? " is-new" : ""}`}>{list.length.toLocaleString()}{key === "today" ? " new" : ""}</span>
+                            </button>
+                            {open && !list.length && <p className="jsec-empty">{usePrefs ? "No roles matching your preferences posted today." : "No roles posted today yet."}</p>}
+                            {open && list.slice(0, limit).map((job, i) => renderJobRow(job, first + i, key === "today"))}
+                            {open && list.length > limit && (limit === 8
+                              ? <button className="jsec-all" onClick={() => setSectionShown((m) => ({ ...m, [key]: 100 }))}>{key === "older" ? `Show all ${list.length.toLocaleString()} older roles` : `Show all ${list.length.toLocaleString()} from ${label.toLowerCase()}`}</button>
+                              : <ShowMore onMore={() => setSectionShown((m) => ({ ...m, [key]: limit + 100 }))} left={list.length - limit} />)}
+                          </section>
+                        );
+                      });
+                    })() : (
+                      <>
+                        {displayJobs.slice(0, shown).map((job, index) => renderJobRow(job, index, false))}
+                        {displayJobs.length > shown && <ShowMore onMore={() => setShown((n) => n + 100)} left={displayJobs.length - shown} />}
+                      </>
+                    )}
                   </div>
                 )}
               </>
@@ -2898,7 +3173,7 @@ export default function Home() {
       {savedToast && (
         <div className="pp-toast" role="status" aria-live="polite">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
-          Your alert settings are saved
+          {inApp ? "Your preferences are saved" : "Your alert settings are saved"}
           <button className="pp-toast-close" onClick={() => setSavedToast(false)} aria-label="Dismiss">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>

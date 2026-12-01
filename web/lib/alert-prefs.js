@@ -10,6 +10,7 @@ import { Resend } from "resend";
 import { captureServer } from "@/lib/posthog-server";
 import { levelsFromPrefs, LEVEL_LABEL, LEVEL_KEYS } from "@/lib/levels";
 import { FIRM_LABEL } from "@/lib/firms";
+import { contactEmail } from "@/lib/app-user";
 
 
 // The first text someone gets when they turn texts on (sent with the contact card).
@@ -17,7 +18,8 @@ export function welcomeText(firstName) {
   return `Hey${firstName ? ` ${firstName}` : ""}! This is Pete from Pete's Postings. You'll get a text within minutes when a role matching your alerts is posted. Reply STOP to opt out. petespostings.com`;
 }
 
-export async function saveAlertPrefs({ userId, body, origin }) {
+// quiet: saved from the iPhone app, where the change is visible right there, so no confirmation email.
+export async function saveAlertPrefs({ userId, body, origin, quiet = false }) {
   const { enabled, banks, categories, jobType } = body;
   const levels = levelsFromPrefs(body);
 
@@ -48,17 +50,21 @@ export async function saveAlertPrefs({ userId, body, origin }) {
         categories: Array.isArray(categories) ? categories : [],
         jobType: jobType || "all",
         levels,
-        location: typeof body.location === "string" ? body.location.trim().slice(0, 60) : "",
+        location: typeof body.location === "string" ? body.location.trim().slice(0, 400) : "",
         smsEnabled,
         phoneNumber: phoneNumber || "",
         smsConsent,
         smsConsentAt,
         smsOptOutAt: smsEnabled ? null : oldPrefs?.smsOptOutAt || null,
+        // iPhone app push: the phone is registered by /api/app/push-token; the Alerts switch can
+        // turn it off or back on (only with a registered phone). Saves without it keep it as is.
+        pushEnabled: typeof body.pushEnabled === "boolean" ? body.pushEnabled && (oldPrefs?.pushTokens || []).length > 0 : oldPrefs?.pushEnabled === true,
+        pushTokens: oldPrefs?.pushTokens || [],
       },
     },
   });
 
-  const email = user.emailAddresses?.[0]?.emailAddress;
+  const email = contactEmail(user);
   const firstName = user.firstName || "";
 
   // Settings as properties on the person too, so you can filter users by what they track.
@@ -70,7 +76,7 @@ export async function saveAlertPrefs({ userId, body, origin }) {
     levels,
     banks: Array.isArray(banks) && banks.length ? banks : ["all"],
     categories: Array.isArray(categories) && categories.length ? categories : ["all"],
-    city: typeof body.location === "string" && body.location.trim() ? body.location.trim().slice(0, 60) : "anywhere",
+    city: typeof body.location === "string" && body.location.trim() ? body.location.trim().slice(0, 400) : "anywhere",
   };
   await captureServer(userId, isFirstSetup ? "alerts_set_up" : "alert_settings_changed", {
     ...alertProps,
@@ -81,7 +87,7 @@ export async function saveAlertPrefs({ userId, body, origin }) {
 
   // Send preferences confirmation email. Preferences saved with every alert off (the setup's
   // "Don't alert me") send nothing the first time; the held welcome email still goes out.
-  if (email && !(isFirstSetup && !enabled && !smsEnabled)) {
+  if (email && !quiet && !(isFirstSetup && !enabled && !smsEnabled)) {
     try {
       const resend = new Resend(process.env.RESEND_API_KEY);
       const prefs = {
@@ -92,7 +98,7 @@ export async function saveAlertPrefs({ userId, body, origin }) {
         bankNames: (Array.isArray(banks) ? banks : []).map((k) => BANK_NAMES[k] || k),
         categories: Array.isArray(categories) ? categories : [],
         jobTypeLabel: levels.length === LEVEL_KEYS.length ? "All levels" : levels.map((k) => LEVEL_LABEL[k]).join(", "),
-        city: typeof body.location === "string" ? body.location.trim().slice(0, 60) : "",
+        city: typeof body.location === "string" ? body.location.trim().slice(0, 400) : "",
         userId,
       };
       // First setup while the sign-up welcome is still held: cancel it and send one email that

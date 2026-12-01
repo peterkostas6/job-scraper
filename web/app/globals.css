@@ -686,7 +686,7 @@ nav {
 /* ---- APP LAYOUT ---- */
 .app-layout {
   display: flex;
-  min-height: calc(100vh - 56px);
+  min-height: calc(100vh - 56px - var(--app-top, 0px));
   max-width: 1400px;
   margin: 0 auto;
 }
@@ -706,8 +706,8 @@ nav {
   padding: var(--space-md) var(--space-xs) var(--space-lg);
   background: var(--white);
   position: sticky;
-  top: 56px;
-  height: calc(100vh - 56px);
+  top: calc(56px + var(--app-top, 0px));
+  height: calc(100vh - 56px - var(--app-top, 0px));
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
@@ -2998,7 +2998,7 @@ footer {
   .mobile-top-bar {
     display: block;
     position: sticky;
-    top: 56px;
+    top: calc(56px + var(--app-top, 0px));
     z-index: 90;
     background: var(--white);
     border-bottom: 1px solid var(--border);
@@ -3391,7 +3391,7 @@ footer {
     flex-direction: column;
     align-items: stretch;
     position: absolute;
-    top: 56px;
+    top: calc(56px + var(--app-top, 0px));
     left: 0;
     right: 0;
     justify-self: stretch; /* the base rule centers it, which shrinks it to fit */
@@ -6667,8 +6667,8 @@ footer a, .footer a { color: var(--pp-cream); }
   .nav-center-open {
     /* nav has backdrop-filter, which makes it the containing block for fixed children,
        so the sheet's size is set from the screen, not with bottom: 0. */
-    position: fixed; top: 56px; left: 0; right: 0; bottom: auto; z-index: 60;
-    height: calc(100vh - 56px); height: calc(100dvh - 56px);
+    position: fixed; top: calc(56px + var(--app-top, 0px)); left: 0; right: 0; bottom: auto; z-index: 60;
+    height: calc(100vh - 56px - var(--app-top, 0px)); height: calc(100dvh - 56px - var(--app-top, 0px));
     display: flex; flex-direction: column; gap: 0;
     padding: 0.5rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
     background: var(--pp-navy); border-bottom: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -6740,7 +6740,7 @@ footer a, .footer a { color: var(--pp-cream); }
 /* ---- Phones: bottom tab bar (Nov 23, Jakob's law video) ----
    Jobs · Recent · [Alerts] · Saved · Account. Top bar is just the logo; the ☰ menu, the
    pill row and the separate alerts button are gone on phones because the tabs cover them. */
-.tabbar, .acct-wrap, .ptr { display: none; }
+.tabbar, .acct-wrap { display: none; }
 @media (max-width: 900px) {
   :root { --tabbar-h: calc(62px + env(safe-area-inset-bottom)); }
   body:has(.tabbar) { padding-bottom: var(--tabbar-h); }
@@ -6806,14 +6806,6 @@ footer a, .footer a { color: var(--pp-cream); }
   }
   .acct-list > :last-child { border-bottom: 0; }
   .acct-out { color: #b42318 !important; }
-
-  /* Pull-to-refresh pill. */
-  .ptr {
-    display: block; position: fixed; top: 64px; left: 50%; z-index: 65; transform: translate(-50%, -50px); opacity: 0;
-    padding: 0.45rem 0.9rem; border-radius: 999px; background: var(--pp-cream); color: var(--pp-navy);
-    font-size: 0.8rem; font-weight: 700; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.6); pointer-events: none;
-    transition: opacity 150ms ease;
-  }
 }
 @keyframes acct-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes acct-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -7088,3 +7080,424 @@ footer a, .footer a { color: var(--pp-cream); }
 .sf-pills .firm-group-label { color: rgba(244, 237, 224, 0.75); }
 .sf-pills .firm-more { color: var(--pp-cream); }
 .sf-firm-search { background: rgba(244, 237, 224, 0.08); border-color: rgba(244, 237, 224, 0.22); color: var(--pp-cream); }
+
+/* ---- iPhone app (ios-app/, Capacitor) ----
+   The app shows the site full-screen, under the clock and notch. layout.js marks <html> with
+   .in-app there; the nav then pads itself below the status bar and everything pinned under the
+   nav (sidebar, phone menu) moves down by the same amount through --app-top. */
+.in-app { --app-top: env(safe-area-inset-top, 0px); }
+.in-app nav { padding-top: var(--app-top); }
+.in-app .st-header { padding-top: calc(1.25rem + var(--app-top)); }
+/* Google sign-in doesn't work inside the app (Google blocks embedded web views): email codes only. */
+.in-app .cl-socialButtonsRoot, .in-app .cl-dividerRow { display: none !important; }
+
+/* ---- iPhone app onboarding (/onboarding, app/onboarding/) ----
+   Duolingo-style first launch: one question per screen, chunky buttons that press down,
+   Pete the mascot asking. Navy screens for welcome/moments, cream screens for questions. */
+.ob { --ob-line: #E2D8C4; --ob-muted: #5A5444; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) 1.25rem calc(env(safe-area-inset-bottom, 0px) + 1.25rem); font-family: inherit; }
+.ob-navy { background: var(--pp-navy); color: var(--pp-cream); }
+.ob-cream { background: var(--pp-cream); color: var(--pp-navy); }
+.ob-brand { display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 1.05rem; font-weight: 700; }
+.ob-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.75rem; }
+.ob-say { position: relative; max-width: 18rem; margin: 0; padding: 1.1rem 1.35rem; border-radius: 22px; background: var(--pp-cream); color: var(--pp-navy); font-size: 1.25rem; font-weight: 700; line-height: 1.3; text-align: center; }
+.ob-kicker { margin: 0 0 0.6rem; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pp-coral); }
+.ob-hl { color: var(--pp-coral); }
+.ob-bars { display: flex; justify-content: center; align-items: flex-end; gap: 1.75rem; height: 210px; margin: 1.75rem 0 0.5rem; }
+.ob-bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.45rem; width: 112px; height: 100%; }
+.ob-bar-col b { font-size: 1.5rem; font-weight: 900; }
+.ob-bar-col small { font-size: 0.85rem; font-weight: 700; color: rgba(244, 237, 224, 0.75); }
+.ob-bar { width: 100%; border-radius: 14px 14px 4px 4px; transform-origin: bottom; animation: ob-bar-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ob-bar-win { height: 140px; background: var(--pp-coral); animation-delay: 250ms; }
+.ob-bar-late { height: 61px; background: rgba(244, 237, 224, 0.25); }
+@keyframes ob-bar-grow { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .ob-bar { animation: none; } }
+.ob-bounce { display: inline-flex; animation: ob-bounce 900ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+@keyframes ob-bounce { from { transform: translateY(0); } to { transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .ob-bounce { animation: none; } }
+.ob-say-long { max-width: 20rem; font-size: 1.1rem; line-height: 1.35; }
+.ob-say::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; background: inherit; border-radius: 3px; transform: translateX(-50%) rotate(45deg); }
+.ob-wave { transform-origin: 30px 110px; animation: ob-wave 1.6s ease-in-out 0.4s 2; }
+@keyframes ob-wave { 0%, 100% { transform: rotate(0); } 25%, 75% { transform: rotate(-14deg); } 50% { transform: rotate(8deg); } }
+
+.ob-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 1rem; }
+.ob-actions { margin-top: auto; padding-top: 1.5rem; display: flex; flex-direction: column; gap: 0.85rem; }
+.ob-sticky { position: sticky; bottom: 0; margin: 0 -1.25rem calc(-1.25rem - env(safe-area-inset-bottom, 0px)); padding: 1rem 1.25rem calc(env(safe-area-inset-bottom, 0px) + 1.25rem); background: linear-gradient(rgba(244, 237, 224, 0), var(--pp-cream) 30%); }
+.ob-btn { display: flex; align-items: center; justify-content: center; min-height: 58px; border: 0; border-radius: 18px; background: var(--pp-coral); color: var(--pp-navy); font: inherit; font-size: 1.1rem; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; box-shadow: 0 5px 0 #C8402F; cursor: pointer; transition: transform 80ms, box-shadow 80ms; }
+.ob-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #C8402F; }
+.ob-btn:disabled { background: #D8CDB8; color: rgba(20, 33, 61, 0.5); box-shadow: 0 5px 0 #C4B8A0; cursor: default; }
+.ob-btn-ghost { background: transparent; color: var(--pp-cream); border: 2px solid rgba(244, 237, 224, 0.3); box-shadow: 0 4px 0 rgba(244, 237, 224, 0.15); font-size: 1rem; }
+.ob-btn-ghost:active { box-shadow: 0 1px 0 rgba(244, 237, 224, 0.15); }
+.ob-btn-apple { gap: 0.6rem; background: #000; color: #fff; text-transform: none; letter-spacing: 0; box-shadow: 0 5px 0 #3A3A3A; }
+.ob-btn-apple:active { box-shadow: 0 1px 0 #3A3A3A; }
+.ob-btn-light { background: #fff; color: var(--pp-navy); border: 2px solid var(--ob-line); text-transform: none; letter-spacing: 0; box-shadow: 0 4px 0 var(--ob-line); }
+.ob-btn-light:active { box-shadow: 0 1px 0 var(--ob-line); }
+.ob-btn-text { min-height: 44px; background: none; box-shadow: none; color: rgba(244, 237, 224, 0.8); font-size: 0.95rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.ob-btn-text:active { transform: none; box-shadow: none; }
+
+.ob-top { display: flex; align-items: center; gap: 0.85rem; }
+.ob-top { min-height: 44px; }
+.ob-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -0.6rem; border: 0; background: none; color: rgba(20, 33, 61, 0.35); cursor: pointer; }
+.ob-navy .ob-back { color: rgba(244, 237, 224, 0.45); }
+.ob-progress { flex: 1; height: 14px; border-radius: 7px; background: var(--ob-line); overflow: hidden; }
+.ob-navy .ob-progress { background: rgba(244, 237, 224, 0.15); }
+.ob-progress span { display: block; height: 100%; border-radius: 7px; background: var(--pp-coral); transition: width 400ms var(--ease-out, ease-out); }
+
+.ob-ask { display: flex; align-items: flex-end; gap: 0.75rem; margin: 1.5rem 0 1.25rem; }
+.ob-mid > .ob-ask { margin-top: 0; }
+.ob-mid > .ob-center + .ob-ask { margin-top: 1.75rem; }
+.ob-ask svg { flex: none; }
+.ob-bubble { flex: 1; margin: 0; padding: 0.9rem 1rem; border: 2px solid var(--ob-line); border-radius: 18px 18px 18px 4px; background: #fff; color: var(--pp-navy); font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+
+
+.ob-tile { display: flex; align-items: center; justify-content: space-between; gap: 0.85rem; width: 100%; min-height: 72px; padding: 0 1rem; border: 2px solid var(--ob-line); border-radius: 18px; background: #fff; color: var(--pp-navy); font: inherit; text-align: left; box-shadow: 0 4px 0 var(--ob-line); cursor: pointer; transition: transform 80ms, box-shadow 80ms; }
+.ob-tile:active, .ob-chip:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ob-line); }
+.ob-tile[aria-pressed="true"], .ob-chip[aria-pressed="true"] { border-color: var(--pp-coral); background: #FFF1EE; box-shadow: 0 4px 0 var(--pp-coral); color: var(--pp-coral); }
+.ob-tile-big { min-height: 60px; font-size: 1.05rem; font-weight: 800; }
+.ob-tile-big span { color: var(--pp-navy); }
+.ob-tile-text { display: flex; flex-direction: column; gap: 0.15rem; }
+.ob-tile-text strong { font-size: 1.05rem; font-weight: 800; color: var(--pp-navy); }
+.ob-tile-text small { font-size: 0.88rem; color: var(--ob-muted); }
+.ob-stack { display: flex; flex-direction: column; gap: 0.75rem; }
+.ob-label { margin: 1.25rem 0.25rem 0.6rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ob-muted); }
+.ob .firm-picker { display: flex; flex-direction: column; gap: 1rem; }
+.ob-search { width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 1rem; border: 2px solid var(--ob-line); border-radius: 14px; background: #fff; font: inherit; font-size: 16px; color: var(--pp-navy); }
+.ob-chip { min-height: 44px; padding: 0 0.9rem; border: 2px solid var(--ob-line); border-radius: 22px; background: #fff; color: var(--pp-navy); font: inherit; font-size: 0.92rem; font-weight: 700; box-shadow: 0 3px 0 var(--ob-line); cursor: pointer; transition: transform 80ms, box-shadow 80ms; }
+.ob-chip[aria-pressed="true"] { color: var(--pp-navy); }
+.ob-chips { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.ob-chip-big { min-height: 50px; padding: 0 1.2rem; font-size: 1rem; }
+.ob-note { margin: 0; font-size: 0.9rem; font-weight: 600; text-align: center; color: var(--ob-muted); }
+.ob-navy .ob-note { color: rgba(244, 237, 224, 0.75); }
+
+.ob-center { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 1.25rem; }
+.ob-center-top { margin-top: 3rem; }
+.ob-count { margin: 0.75rem 0 0; font-size: 4.5rem; font-weight: 900; line-height: 1; letter-spacing: -0.04em; color: var(--pp-coral); }
+.ob-h1 { margin: 0.5rem 0 0; font-size: 1.9rem; font-weight: 900; line-height: 1.08; letter-spacing: -0.03em; color: inherit; }
+.ob-sub { max-width: 19rem; margin: 0.75rem auto 0; font-size: 1rem; line-height: 1.45; color: rgba(244, 237, 224, 0.75); }
+.ob-sub-dark { color: #3B4763; }
+.ob-preview { list-style: none; margin: 1.5rem 0 0; padding: 0.35rem 0.9rem; border-radius: 20px; background: var(--pp-cream); color: var(--pp-navy); }
+.ob-preview li { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0; }
+.ob-preview li + li { border-top: 1px solid var(--ob-line); }
+.ob-preview-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.ob-preview-text small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.82rem; color: var(--ob-muted); }
+.ob-redact { display: block; width: 80%; height: 10px; border-radius: 5px; background: #D6CBB6; }
+.ob-preview-time { font-size: 0.82rem; font-weight: 700; color: #C8402F; white-space: nowrap; }
+
+.ob-pay-head { display: flex; align-items: center; gap: 0.9rem; }
+.ob-pay-head .ob-h1 { margin: 0; flex: 1; font-size: 2.1rem; }
+.ob-pay-proof { margin: 1.5rem 0 0; font-size: 1.1rem; font-weight: 800; color: var(--pp-navy); }
+.ob-checks { list-style: none; margin: 1.75rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.9rem; --ob-check-ink: var(--pp-cream); }
+.ob-checks li { display: flex; align-items: center; gap: 0.75rem; font-size: 1.05rem; font-weight: 600; }
+.ob-checks svg { flex: none; color: var(--pp-navy); }
+.ob-plan { display: flex; align-items: center; justify-content: space-between; margin-top: 1.75rem; padding: 1.1rem; border: 2.5px solid var(--pp-navy); border-radius: 18px; background: #fff; box-shadow: 0 5px 0 var(--pp-navy); }
+.ob-plan span { display: flex; flex-direction: column; gap: 0.2rem; }
+.ob-plan strong { font-size: 1.1rem; font-weight: 800; }
+.ob-plan small { font-size: 0.88rem; font-weight: 600; color: var(--ob-muted); }
+.ob-plan b { font-size: 1.4rem; font-weight: 900; }
+.ob-fine { margin: 0; font-size: 0.82rem; line-height: 1.45; text-align: center; color: var(--ob-muted); }
+.ob-link { align-self: center; min-height: 44px; padding: 0 0.5rem; border: 0; background: none; font: inherit; font-size: 0.88rem; font-weight: 700; color: var(--pp-navy); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ob-legal { display: flex; justify-content: center; align-items: center; gap: 1rem; margin: -0.5rem 0 0; font-size: 0.82rem; }
+.ob-legal a, .ob-link-quiet { color: var(--ob-muted); font-weight: 500; font-size: 0.82rem; }
+
+.ob-push { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 2.25rem; }
+.ob-push > div { display: flex; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 22px; background: rgba(244, 237, 224, 0.94); color: var(--pp-navy); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
+.ob-push > div + div { transform: scale(0.95); opacity: 0.8; }
+.ob-push img { flex: none; width: 38px; height: 38px; padding: 8px; box-sizing: border-box; border-radius: 10px; background: var(--pp-navy); }
+.ob-push p { margin: 0; font-size: 0.92rem; line-height: 1.35; }
+.ob-push b { display: flex; justify-content: space-between; font-size: 0.85rem; }
+.ob-push i { font-style: normal; font-weight: 500; color: var(--ob-muted); }
+@media (prefers-reduced-motion: reduce) { .ob-wave { animation: none; } .ob-progress span { transition: none; } }
+
+/* ---- iPhone app first-time tour (app/AppTour.js) ----
+   Dims the screen except the highlighted element; Pete explains it from a speech bubble. */
+.tour { position: fixed; inset: 0; z-index: 3000; }
+.tour-catch { position: absolute; inset: 0; }
+.tour-spot { position: fixed; box-shadow: 0 0 0 9999px rgba(8, 14, 30, 0.74); outline: 3px solid var(--pp-coral); outline-offset: 2px; pointer-events: none; transition: left 300ms var(--ease-out, ease-out), top 300ms var(--ease-out, ease-out), width 300ms var(--ease-out, ease-out), height 300ms var(--ease-out, ease-out), border-radius 300ms; }
+.tour-card { position: fixed; left: 16px; right: 16px; display: flex; flex-direction: column; gap: 10px; animation: tour-in 260ms var(--ease-out, ease-out); }
+@keyframes tour-in { from { opacity: 0; transform: translateY(8px); } }
+.tour-say { display: flex; align-items: flex-end; gap: 10px; }
+.tour-say svg { flex: none; }
+.tour-say-down { align-items: flex-start; }
+.tour-bubble { flex: 1; padding: 14px 16px; border-radius: 18px 18px 18px 4px; background: var(--pp-cream); color: var(--pp-navy); }
+.tour-say-down .tour-bubble { border-radius: 4px 18px 18px 18px; }
+.tour-bubble strong { display: block; font-size: 1.1rem; font-weight: 800; }
+.tour-bubble p { margin: 4px 0 0; font-size: 0.95rem; line-height: 1.4; color: #3B4763; }
+.tour-rest { visibility: hidden; }
+.tour-pulse::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 3px solid var(--pp-coral); animation: tour-pulse 1.4s ease-out infinite; }
+@keyframes tour-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.18); } }
+.tour-card .tour-bubble { transform-origin: 0 100%; animation: tour-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.tour-say-down .tour-bubble { transform-origin: 0 0; }
+@keyframes tour-pop { from { opacity: 0; transform: scale(0.6); } }
+.tour-pete { flex: none; display: flex; animation: tour-pete-in 500ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.tour-pete.is-talking svg { animation: tour-talk 260ms ease-in-out infinite alternate; }
+@keyframes tour-pete-in { from { opacity: 0; transform: translateY(18px) scale(0.7); } }
+@keyframes tour-talk { to { transform: translateY(-3px) rotate(-3deg); } }
+.tour-arrow { position: absolute; width: 0; height: 0; border-left: 16px solid transparent; border-right: 16px solid transparent; }
+.tour-arrow-up { top: -24px; border-bottom: 20px solid var(--pp-coral); animation: tour-bob-up 700ms ease-in-out infinite alternate; }
+.tour-arrow-down { bottom: -24px; border-top: 20px solid var(--pp-coral); animation: tour-bob-down 700ms ease-in-out infinite alternate; }
+@keyframes tour-bob-up { to { transform: translateY(-7px); } }
+@keyframes tour-bob-down { to { transform: translateY(7px); } }
+.tour-caret { display: inline-block; width: 2px; height: 1em; margin-left: 1px; vertical-align: -0.12em; background: var(--pp-coral); animation: tour-caret 0.8s steps(1) infinite; }
+@keyframes tour-caret { 50% { opacity: 0; } }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.tour-skip-space { width: 70px; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots span { width: 6px; height: 6px; border-radius: 3px; background: rgba(244, 237, 224, 0.35); transition: width 200ms; }
+.tour-dots span.is-on { width: 18px; background: var(--pp-coral); }
+.tour-next { min-height: 48px; padding: 0 22px; border: 0; border-radius: 16px; background: var(--pp-coral); color: var(--pp-navy); font: inherit; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; box-shadow: 0 4px 0 #C8402F; cursor: pointer; }
+.tour-next:active { transform: translateY(3px); box-shadow: 0 1px 0 #C8402F; }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card, .tour-pulse::after, .tour-card .tour-bubble, .tour-pete, .tour-pete svg, .tour-arrow, .tour-caret { transition: none; animation: none; } }
+
+/* ---- Phone nav, option B (Nov 24) ----
+   Header: logo mark on the left, the page's name centered, account on the right.
+   Tab bar: Alerts is a coral tile sitting inside the bar (not raised above it); the current
+   tab's icon sits on a soft cream pill. */
+.nav-title { display: none; }
+@media (max-width: 900px) {
+  nav:has(+ .tabbar) .nav-inner { position: relative; }
+  nav:has(+ .tabbar) .logo-text { display: none; }
+  nav:has(+ .tabbar) .nav-title {
+    display: block; position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 1.05rem; font-weight: 800; letter-spacing: -0.01em; color: var(--pp-cream); pointer-events: none;
+  }
+  .tab > svg { box-sizing: content-box; padding: 3px 14px; border-radius: 15px; transition: background-color 150ms; }
+  .tab.is-on > svg { background: rgba(244, 237, 224, 0.14); }
+  .tab-main { justify-content: center; padding-bottom: 0; }
+  .tab-main-dot {
+    width: 46px; height: 36px; margin-top: 0; border-radius: 13px;
+    box-shadow: 0 6px 16px -6px rgba(255, 107, 91, 0.65);
+  }
+  .tab-main-dot svg { width: 22px; height: 22px; }
+  .tab-main > span:last-child { color: var(--pp-coral); }
+  .tab-main.is-on .tab-main-dot { box-shadow: 0 0 0 2px var(--pp-cream), 0 6px 16px -6px rgba(255, 107, 91, 0.65); }
+}
+
+/* iPhone app with Apple's native tab bar (ios-app NativeTabs.swift): the site's bar stays in the
+   page (the native taps click it, the tour measures it) but is invisible. */
+.native-tabs .tabbar { visibility: hidden; pointer-events: none; }
+
+/* ---- iPhone app: native-feeling touch (app only) ----
+   No grey flash on tap, no long-press copy/look-up menus or text selection on controls, and
+   onboarding screens slide in instead of swapping. */
+.in-app, .in-app * { -webkit-tap-highlight-color: transparent; }
+.in-app button, .in-app a, .in-app label, .in-app [role="switch"], .in-app nav, .in-app .tabbar {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.in-app .ob { animation: ob-step 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ob-step { from { opacity: 0; transform: translateX(18px); } }
+@media (prefers-reduced-motion: reduce) { .in-app .ob { animation: none; } }
+
+/* ---- Pete loading animation (app only) ----
+   Pete (public/pete.svg) hops, squashing a little as he lands, over a shadow that shrinks as he
+   rises. Shown while the app opens, and in place of every .spinner inside the app. */
+.pete-hop, .in-app .spinner {
+  position: relative; display: block; width: 56px; height: 63px; border: 0; border-radius: 0;
+  background: url(/pete.svg) center / contain no-repeat; transform-origin: 50% 100%;
+  animation: pete-hop 900ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.pete-hop::after, .in-app .spinner::after {
+  content: ""; position: absolute; left: 50%; bottom: -12px; width: 40px; height: 8px; margin-left: -20px;
+  border-radius: 50%; background: rgba(8, 14, 30, 0.45); animation: pete-shadow 900ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes pete-hop {
+  0%, 100% { transform: translateY(0) scale(1.08, 0.92); }
+  12% { transform: translateY(0) scale(0.96, 1.05); }
+  50% { transform: translateY(-22px) scale(1, 1); }
+  88% { transform: translateY(0) scale(0.98, 1.02); }
+}
+/* The shadow sits outside the hop (it doesn't jump): undo the parent's movement by animating
+   its own size only. */
+@keyframes pete-shadow {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 1; }
+  50% { transform: translateY(22px) scale(0.55); opacity: 0.5; }
+}
+.ob-loading { align-items: center; justify-content: center; }
+@media (prefers-reduced-motion: reduce) {
+  .pete-hop, .in-app .spinner, .pete-hop::after, .in-app .spinner::after { animation: none; }
+}
+
+/* Recent (Premium): the Jobs list limited to the last 48 hours; the time since posting is coral. */
+.job-posted.job-posted-new, .jobs-list-browse .job-posted.job-posted-new { color: var(--pp-coral-ink, #C8402F); font-weight: 700; }
+
+/* ---- App: Pete's launch screen ----
+   When the app opens, Pete hops on a full navy screen for at least ~1.5 s (longer while things
+   are still loading), then the whole screen fades in at once (app/AppGate.js AppSplash). Only
+   shown inside the app: .in-app is set before first paint. */
+.app-splash { display: none; }
+.in-app .app-splash {
+  position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center;
+  background: var(--pp-navy); transition: opacity 550ms ease;
+}
+.in-app .app-splash.is-out { opacity: 0; pointer-events: none; }
+.in-app .spinner, .pete-hop { animation: pete-hop 900ms cubic-bezier(0.45, 0, 0.55, 1) infinite, pete-in 260ms ease-out both; }
+@keyframes pete-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .in-app .spinner, .pete-hop { animation: none; }
+  .in-app .app-splash { transition: none; }
+}
+
+/* App: switching between Jobs, Recent and Saved cross-fades the page (AppGate NativeTabBridge). */
+.in-app .content { transition: opacity 160ms ease, transform 160ms ease; }
+.in-app.tab-out .content { opacity: 0; transform: translateY(4px); }
+.in-app.tab-in .content { animation: tab-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes tab-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .in-app .content { transition: none; }
+  .in-app.tab-out .content { transform: none; }
+  .in-app.tab-in .content { animation: none; }
+}
+
+/* ---- App: taps feel native ----
+   iPhones fire :hover on tap, so the row's hover colour and arrow wind-up flashed on every tap.
+   In the app a row just darkens while pressed, instantly, like an iOS list cell. */
+.in-app .job-row { transition: none; }
+.in-app .job-row:hover { background: transparent; }
+.in-app .job-row:hover .job-arrow { animation: none; }
+.in-app .job-row:active { background: #EADFCB; }
+
+/* Pop-ups (Request a company and the like) are full pages in the app: they slide up over the
+   whole screen with a close button top right (the tab bar steps aside), content starts near the
+   top so the keyboard opens below the text box. */
+.in-app .modal-overlay { align-items: stretch; justify-content: stretch; padding: 0; background: var(--pp-navy); }
+.in-app .modal-card {
+  max-width: none; width: 100%; min-height: 100svh; max-height: 100svh; overflow-y: auto; box-sizing: border-box;
+  border: 0; border-radius: 0; box-shadow: none;
+  padding: calc(env(safe-area-inset-top, 0px) + 4rem) 1.5rem calc(env(safe-area-inset-bottom, 0px) + 2rem);
+  animation: app-page-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.in-app .modal-close { top: calc(env(safe-area-inset-top, 0px) + 0.75rem); right: 1rem; width: 40px; height: 40px; }
+@keyframes app-page-in { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .in-app .modal-card { animation: none; } }
+
+/* App: account lives in the Settings tab, not the header. */
+.in-app .nav-acct { display: none !important; }
+
+/* App Jobs list: time sections (Today, Yesterday, This week, This month, Older), each folds away. */
+.jsec-head {
+  width: 100%; min-height: 46px; display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.7rem 1rem; border: 0; border-bottom: 1px solid rgba(20, 33, 61, 0.08);
+  background: #ece3d2; color: #14213D; font: inherit; text-align: left; cursor: pointer;
+}
+.jsec-arrow { flex-shrink: 0; transition: transform 0.2s ease; transform: rotate(-90deg); }
+.jsec.is-open .jsec-arrow { transform: none; }
+.jsec-label { flex: 1; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.jsec-n { font-size: 0.8rem; font-weight: 700; color: #4a5468; }
+.jsec-n.is-new { color: var(--pp-coral-ink, #C8402F); }
+.jsec:first-of-type .jsec-head { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+
+/* App Settings sheet: the Notifications shortcut (turns on iOS notifications, or opens iPhone Settings). */
+.acct-push {
+  width: 100%; display: flex; align-items: center; gap: 0.75rem; margin: 0.9rem 0 0.4rem; padding: 0.85rem 0.95rem;
+  border: 1.5px solid rgba(20, 33, 61, 0.14); border-radius: 16px; background: #fff; color: var(--pp-navy, #14213D);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.acct-push:disabled { opacity: 0.7; }
+.acct-push-text { flex: 1; min-width: 0; }
+.acct-push-text strong { display: block; font-size: 1.02rem; }
+.acct-push-text small { display: block; margin-top: 2px; font-size: 0.82rem; color: rgba(20, 33, 61, 0.72); }
+.acct-push-pill { flex-shrink: 0; padding: 0.4rem 0.8rem; border-radius: 999px; background: var(--pp-coral, #FF6B5B); color: var(--pp-navy, #14213D); font-size: 0.85rem; font-weight: 800; }
+.acct-push.is-on .acct-push-pill { background: rgba(20, 33, 61, 0.08); color: #1f6b3a; }
+.jsec-empty { margin: 0; padding: 0.9rem 1rem; border-bottom: 1px solid rgba(20, 33, 61, 0.08); font-size: 0.92rem; color: rgba(20, 33, 61, 0.72); }
+
+/* App filter sheet: "Save to my preferences" switch row. */
+.mfs-saveprefs { display: flex; align-items: center; gap: 0.85rem; padding: 0.85rem 0.95rem; border-radius: 14px; background: #ece3d2; color: var(--pp-navy, #14213D); cursor: pointer; }
+.mfs-saveprefs-text { flex: 1; min-width: 0; }
+.mfs-saveprefs-text strong { display: block; font-size: 0.98rem; }
+.mfs-saveprefs-text small { display: block; margin-top: 2px; font-size: 0.8rem; line-height: 1.35; color: rgba(20, 33, 61, 0.72); }
+.mfs-go:disabled { opacity: 0.7; }
+
+/* Links on the navy onboarding screens (e.g. "I’m new here" on the sign-in screen). */
+.ob-navy .ob-link { color: var(--pp-cream, #F4EDE0); }
+
+/* App: the "saved" message sits above the native tab bar, not under it. */
+.in-app .pp-toast { bottom: calc(var(--tabbar-h, 83px) + 14px); }
+
+/* App Request tab (RequestPage.js): search first, then popular requests. Everything
+   eases in (rows stagger slightly) so the page never pops. */
+.rq { max-width: 640px; margin: 0 auto; padding: 0.5rem 1.1rem calc(var(--tabbar-h, 83px) + 2rem); color: var(--pp-cream, #F4EDE0); animation: rq-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.rq-title { margin: 0.25rem 0 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; }
+.rq-sub { margin: 0.35rem 0 1rem; font-size: 0.95rem; line-height: 1.4; color: rgba(244, 237, 224, 0.72); }
+.rq-search { display: flex; align-items: center; gap: 0.6rem; height: 50px; padding: 0 0.6rem 0 0.9rem; border-radius: 14px; background: var(--pp-cream, #F4EDE0); color: var(--pp-navy, #14213D); transition: box-shadow 0.2s ease; }
+.rq-search:focus-within { box-shadow: 0 0 0 3px rgba(255, 107, 91, 0.45); }
+.rq-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 17px; color: var(--pp-navy, #14213D); outline: none; -webkit-appearance: none; }
+.rq-search input::-webkit-search-cancel-button { display: none; }
+.rq-clear { width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(20, 33, 61, 0.1); color: var(--pp-navy, #14213D); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.rq-results { margin-top: 0.6rem; border-radius: 16px; overflow: hidden; background: var(--pp-cream, #F4EDE0); color: var(--pp-navy, #14213D); }
+.rq-row { width: 100%; display: flex; align-items: center; gap: 0.75rem; min-height: 60px; padding: 0.65rem 0.9rem; border: 0; border-bottom: 1px solid rgba(20, 33, 61, 0.08); background: none; font: inherit; color: inherit; text-align: left; animation: rq-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both; transition: background 0.15s ease; }
+.rq-row:last-child { border-bottom: 0; }
+button.rq-row:active { background: #EADFCB; }
+.rq-row-text { flex: 1; min-width: 0; }
+.rq-row-text strong { display: block; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rq-row-text small { display: block; margin-top: 1px; font-size: 0.82rem; opacity: 0.72; }
+.rq-tracked { flex-shrink: 0; font-size: 0.82rem; font-weight: 700; color: #1f6b3a; }
+.rq-ask { flex-shrink: 0; height: 38px; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--pp-navy, #14213D); color: var(--pp-cream, #F4EDE0); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, opacity 0.2s ease; }
+.rq-ask:active { transform: scale(0.96); }
+.rq-ask:disabled { opacity: 0.6; }
+.rq-done { flex-shrink: 0; font-size: 0.82rem; font-weight: 700; color: var(--pp-coral-ink, #C8402F); }
+.rq-error { margin: 0.6rem 0 0; font-size: 0.88rem; color: #ffb4a8; }
+.rq-sec { margin-top: 1.6rem; animation: rq-in 360ms 60ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.rq-h { margin: 0 0 0.6rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(244, 237, 224, 0.6); }
+.rq-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.rq-chip { height: 38px; padding: 0 0.9rem; border: 1px solid rgba(244, 237, 224, 0.3); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: background 0.15s ease; }
+.rq-chip:active { background: rgba(244, 237, 224, 0.12); }
+@keyframes rq-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rq, .rq-row, .rq-sec { animation: none; } }
+/* Leaving the Request tab fades it out like the other tabs (it fades in with rq-in). */
+.in-app .rq { transition: opacity 160ms ease, transform 160ms ease; }
+.in-app.tab-out .rq { opacity: 0; transform: translateY(4px); }
+@media (prefers-reduced-motion: reduce) { .in-app .rq { transition: none; } .in-app.tab-out .rq { transform: none; } }
+
+/* Saved tab: "Email me these" sits at the right of the saved count. */
+.saved-email-to { display: block; width: calc(100% - 2rem); box-sizing: border-box; margin: 0 1rem 0.75rem; min-height: 46px; padding: 0 0.9rem; border: 2px solid #E2D8C4; border-radius: 12px; background: #fff; color: var(--pp-navy, #14213D); font: inherit; font-size: 16px; }
+.results-bar:has(.saved-email) { display: flex !important; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.saved-email {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0 0.95rem;
+  border: 1.5px solid rgba(20, 33, 61, 0.2); border-radius: 999px; background: #fff; color: var(--pp-navy, #14213D);
+  font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+.saved-email:active { transform: scale(0.97); }
+.saved-email:disabled { opacity: 0.7; }
+.saved-email.is-sent { border-color: #15803d; color: #15803d; }
+.saved-email-error { margin: 0.25rem 0 0.75rem; font-size: 0.88rem; color: #b42318; }
+.in-app .saved-email { border-color: rgba(244, 237, 224, 0.35); background: transparent; color: var(--pp-cream, #F4EDE0); }
+.in-app .saved-email.is-sent { border-color: #3fae6a; color: #7ad39b; }
+.in-app .saved-email-error { color: #ffb4a8; }
+
+/* App: no site footer (Privacy, Terms and Contact are in Settings), and the navy grid fills the
+   whole screen even on short pages like Request. */
+.in-app footer:not(.alx-foot) { display: none; } /* site footers only; the Preferences Save bar is a footer too */
+html.in-app, html.in-app body { min-height: 100%; }
+html.in-app body { min-height: 100svh; }
+/* App: Back button on Privacy / Terms. */
+.app-back {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 0.4rem;
+  padding: calc(env(safe-area-inset-top, 0px) + 0.6rem) 1rem 0.6rem; border: 0; background: var(--pp-navy, #14213D);
+  color: var(--pp-cream, #F4EDE0); font: inherit; font-size: 1.02rem; font-weight: 600; cursor: pointer; width: 100%;
+}
+
+/* ---- App Jobs screen (mockup A): big title + Filters, My picks | All roles, summary, then an
+   edge-to-edge cream list in time sections with one-line rows (title / Firm · City · Level / time). */
+.aj { padding: 0.35rem 1.1rem 0.85rem; color: var(--pp-cream, #F4EDE0); }
+.aj-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.aj-title { margin: 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.aj-filters {
+  display: inline-flex; align-items: center; gap: 0.45rem; height: 40px; padding: 0 1rem; border-radius: 999px;
+  border: 1px solid rgba(244, 237, 224, 0.3); background: none; color: inherit; font: inherit; font-size: 0.92rem; font-weight: 650; cursor: pointer;
+}
+.aj-filters b { font-weight: 800; }
+.aj-filters.is-on { border-color: var(--pp-coral, #FF6B5B); }
+.aj-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 0.85rem; padding: 4px; border-radius: 14px; background: rgba(244, 237, 224, 0.1); }
+.aj-seg button { height: 38px; border: 0; border-radius: 10px; background: transparent; color: rgba(244, 237, 224, 0.78); font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: background 0.2s ease, color 0.2s ease; }
+.aj-seg button[aria-pressed="true"] { background: var(--pp-cream, #F4EDE0); color: var(--pp-navy, #14213D); }
+.aj-sum { margin: 0.7rem 0 0; font-size: 0.86rem; color: rgba(244, 237, 224, 0.72); }
+
+.in-app .app-layout:has(.aj) .content { padding-left: 0; padding-right: 0; }
+.in-app .app-layout:has(.aj) .results-bar { display: none !important; }
+.in-app .app-layout:has(.aj) .jobs-list-browse { margin: 0; border: 0; border-radius: 24px 24px 0 0; box-shadow: none; overflow: hidden; }
+.in-app .jobs-list-browse .job-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.15rem; min-height: 62px; padding: 0.65rem 0.35rem 0.65rem 4rem; }
+.in-app .jobs-list-browse .job-logo { left: 1rem; }
+.in-app .jobs-list-browse .job-title { -webkit-line-clamp: 1; font-size: 0.97rem; font-weight: 700; line-height: 1.3; color: var(--pp-navy, #14213D); }
+.in-app .jobs-list-browse .job-meta-mobile { font-size: 0.8rem; color: rgba(20, 33, 61, 0.7); }
+.in-app .jobs-list-browse .job-badges { display: none; }
+.in-app .jobs-list-browse .job-posted { display: none; } /* the Today / Yesterday / This week sections already say when */
+.jsec-all { display: block; width: 100%; padding: 0.85rem 1rem; border: 0; border-bottom: 1px solid rgba(20, 33, 61, 0.08); background: none; color: var(--pp-navy, #14213D); font: inherit; font-size: 0.9rem; font-weight: 700; text-align: left; cursor: pointer; }
+.jsec-all:active { background: #EADFCB; }

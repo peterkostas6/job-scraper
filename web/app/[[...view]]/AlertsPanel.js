@@ -3,8 +3,11 @@
 // Alert preferences, opened from the Alerts button next to the Browse filters.
 // Desktop: a card under the filters (what you hear about | how we reach you).
 // Phones: a bottom sheet, one column. Every choice is visible at once: no accordions.
+import { useState } from "react";
 import Link from "next/link";
-import { AREAS, CITIES } from "@/lib/alert-options";
+import { isApp } from "@/lib/app-access";
+import { enablePush } from "@/lib/native";
+import { AREAS, CITIES, ALL_CITIES, splitCities, joinCities } from "@/lib/alert-options";
 import { LEVELS, levelsFromPrefs } from "@/lib/levels";
 import { FIRM_LABEL } from "@/lib/firms";
 import FirmPicker from "@/app/FirmPicker";
@@ -19,12 +22,20 @@ export default function AlertsPanel({
   pickBanks, onPickBanks, onChange, onToggleArea, onToggleBank,
   editingPhone, onEditPhone, onSave, saving, dirty, blocker, onClose,
 }) {
-  const on = Boolean(saved && (saved.enabled || saved.smsEnabled));
-  const city = (prefs?.location || "").trim();
+  // Inside the iPhone app, alerts are push notifications only (no texts or email to set up).
+  const inApp = isApp();
+  const [pushAsk, setPushAsk] = useState("");
+  const on = Boolean(saved && (saved.enabled || saved.smsEnabled || saved.pushEnabled));
+  // Several cities can be picked ("Chicago; New York"); the app offers every city with roles.
+  const chipCities = isApp() ? ALL_CITIES : CITIES;
+  const picked = splitCities(prefs?.location);
+  const isChip = (c) => chipCities.some((x) => x.toLowerCase() === c.toLowerCase());
+  const typedCities = picked.filter((c) => !isChip(c));
+  const toggleCity = (c) => onChange({ location: joinCities(picked.some((x) => x.toLowerCase() === c.toLowerCase()) ? picked.filter((x) => x.toLowerCase() !== c.toLowerCase()) : [...picked, c]) });
   const showBanks = pickBanks || (prefs?.banks || []).length > 0;
   const savedPhone = saved?.smsEnabled && saved?.phoneNumber && !editingPhone;
   const status = on
-    ? [saved.smsEnabled && `Texting ${formatPhone(saved.phoneNumber)}`, saved.enabled && `emailing ${email || "you"}`].filter(Boolean).join(" and ")
+    ? [saved.pushEnabled && "Notifying you on your iPhone", saved.smsEnabled && `Texting ${formatPhone(saved.phoneNumber)}`, saved.enabled && `emailing ${email || "you"}`].filter(Boolean).join(" and ")
     : "Off. Pick what you want below, then save.";
 
   return (
@@ -33,7 +44,7 @@ export default function AlertsPanel({
       <div className="alx">
         <header className="alx-head">
           <div>
-            <h2 className="alx-title">Alerts</h2>
+            <h2 className="alx-title">{isApp() ? "My Preferences" : "Alerts"}</h2>
             <p className="alx-status">{status}</p>
           </div>
           <button className="alx-x" aria-label="Close alerts" onClick={onClose}>
@@ -91,20 +102,49 @@ export default function AlertsPanel({
                 <div className="alx-field">
                   <p className="alx-label">City</p>
                   <div className="alx-chips">
-                    <button className="alx-chip" aria-pressed={!city} onClick={() => onChange({ location: "" })}>Anywhere</button>
-                    {CITIES.map((c) => (
-                      <button key={c} className="alx-chip" aria-pressed={city.toLowerCase() === c.toLowerCase()} onClick={() => onChange({ location: c })}>{c}</button>
+                    <button className="alx-chip" aria-pressed={picked.length === 0} onClick={() => onChange({ location: "" })}>Anywhere</button>
+                    {chipCities.map((c) => (
+                      <button key={c} className="alx-chip" aria-pressed={picked.some((x) => x.toLowerCase() === c.toLowerCase())} onClick={() => toggleCity(c)}>{c}</button>
                     ))}
                   </div>
                   <input className="alx-input" type="text" aria-label="Another city" placeholder="Or type another city"
-                    value={CITIES.some((c) => c.toLowerCase() === city.toLowerCase()) ? "" : city}
-                    onChange={(e) => onChange({ location: e.target.value })} />
+                    value={joinCities(typedCities)}
+                    onChange={(e) => onChange({ location: joinCities([...picked.filter(isChip), ...(e.target.value.trim() ? [e.target.value] : [])]) })} />
                 </div>
               </section>
 
               <section className="alx-col" aria-label="How we reach you">
                 <h3 className="alx-h">How we reach you</h3>
 
+                {inApp && (
+                  <div className="alx-channel">
+                    <div className="alx-channel-row">
+                      <div>
+                        <p className="alx-channel-name">Push notifications</p>
+                        <p className="alx-channel-sub">{pushAsk || "On this iPhone, the second a matching role posts."}</p>
+                      </div>
+                      <button className={`alx-switch${prefs.pushEnabled ? " is-on" : ""}`} role="switch" aria-checked={Boolean(prefs.pushEnabled)} aria-label="Push notifications"
+                        onClick={async () => {
+                          if (prefs.pushEnabled) { onChange({ pushEnabled: false }); return; }
+                          // Registers this phone (asking iOS for permission the first time).
+                          setPushAsk("Asking your iPhone…");
+                          const ok = await enablePush();
+                          setPushAsk(ok ? "" : "Notifications are off for Pete’s Postings. Turn them on in iPhone Settings > Notifications.");
+                          if (ok) onChange({ pushEnabled: true });
+                        }}><span /></button>
+                    </div>
+                    {saved?.pushEnabled && (
+                      <button className="alx-link" onClick={async () => {
+                        setPushAsk("Sending…");
+                        const res = await fetch("/api/app/test-push", { method: "POST" }).catch(() => null);
+                        const data = await res?.json().catch(() => ({}));
+                        setPushAsk(res?.ok ? "Sent. Check your lock screen." : (data?.error || "Couldn’t send a test.") + (data?.detail ? ` (${data.detail})` : ""));
+                      }}>Send me a test notification</button>
+                    )}
+                  </div>
+                )}
+
+                {!inApp && <>
                 <div className="alx-channel">
                   <div className="alx-channel-row">
                     <div>
@@ -139,6 +179,7 @@ export default function AlertsPanel({
                     <button className={`alx-switch${prefs.enabled ? " is-on" : ""}`} role="switch" aria-checked={Boolean(prefs.enabled)} aria-label="Email alerts" onClick={() => onChange({ enabled: !prefs.enabled })}><span /></button>
                   </div>
                 </div>
+                </>}
               </section>
             </div>
 

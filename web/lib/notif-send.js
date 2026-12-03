@@ -62,14 +62,27 @@ export function buildSmsText(jobs, withOptOut, shortUrls) {
 
 // Text for accounts past their free days: no titles, just enough to want to open it.
 // The link is a /j/ link, which sends them to /pricing until they have Premium.
-export function buildLockedSmsText(jobs, withOptOut, url) {
+// The one text a free account gets after its trial ends: the roles that just matched, and that
+// texts stop here unless they go Premium. After it, free accounts get no more texts (email and
+// app push carry on), because texts cost money to send.
+export function buildFinalSmsText(jobs, url) {
   const clean = (s) => String(s).replace(/[^\x20-\x7E]/g, "");
   const banks = [...new Set(jobs.map((j) => clean(j.bank)))];
   const at = banks.length === 1 ? banks[0]
     : banks.length === 2 ? `${banks[0]} and ${banks[1]}`
-    : `${banks[0]}, ${banks[1]} and ${banks.length - 2} more ${banks.length === 3 ? "bank" : "banks"}`;
-  const found = jobs.length === 1 ? `We found 1 new role at ${at} that matches your preferences` : `We found ${jobs.length} new roles at ${at} that match your preferences`;
-  return `Pete's Postings: ${found}. Posted just now.\n\nGet Premium to see ${jobs.length === 1 ? "it" : "them"}: ${url || "petespostings.com/pricing"}${withOptOut ? "\n\nReply STOP to unsubscribe" : ""}`;
+    : `${banks[0]}, ${banks[1]} and ${banks.length - 2} more`;
+  const found = jobs.length === 1 ? `${at} just posted a role that matches you` : `${at} just posted ${jobs.length} roles that match you`;
+  return `Pete's Postings: ${found}.\n\nYour free trial is over, so this is your last text alert. Get Premium ($4.99/mo) to see ${jobs.length === 1 ? "it" : "them"} and keep getting texts the second roles post: ${url || "petespostings.com/pricing"}\n\nReply STOP to opt out`;
+}
+
+// Whether this number already got the last-text-alert message above.
+async function finalTextSent(phone) {
+  try {
+    const { rows } = await sql`SELECT 1 FROM notification_log WHERE channel = 'sms-final-upsell' AND recipient = ${phone} LIMIT 1`;
+    return rows.length > 0;
+  } catch {
+    return true; // can't tell: don't spend a text
+  }
 }
 
 // Returns petespostings.com/j/<code> for this user + job, or null if it can't be saved.
@@ -183,7 +196,10 @@ export async function sendUserNotification({ resend, sms, userId, email, firstNa
     }
   }
 
-  if (paced && sms && prefs?.smsEnabled && prefs?.phoneNumber) {
+  // Trial over and the last text already sent: no more texts for this free account.
+  const textsOver = trialOver && Boolean(smsTo) && await finalTextSent(prefs.phoneNumber);
+
+  if (paced && !textsOver && sms && prefs?.smsEnabled && prefs?.phoneNumber) {
     // Pacing (lib/sms-pacing.js): if this number had a text too recently or hit today's
     // limit, hold these jobs for the next text instead of sending one now.
     const slot = await smsSlot(prefs.phoneNumber);
@@ -197,7 +213,7 @@ export async function sendUserNotification({ resend, sms, userId, email, firstNa
     }
   }
 
-  if (sms && prefs?.smsEnabled && prefs?.phoneNumber && !result.smsHeld) {
+  if (!textsOver && sms && prefs?.smsEnabled && prefs?.phoneNumber && !result.smsHeld) {
     // Jobs held from earlier runs go out in this same text, oldest first.
     const held = paced ? await heldJobs(uid) : [];
     const seen = new Set();
@@ -207,7 +223,7 @@ export async function sendUserNotification({ resend, sms, userId, email, firstNa
       const withOptOut = await needsOptOutReminder(prefs.phoneNumber);
       let text;
       if (trialOver) {
-        text = buildLockedSmsText(smsJobs, withOptOut, await shortLink(uid, smsJobs[0].link));
+        text = buildFinalSmsText(smsJobs, await shortLink(uid, smsJobs[0].link));
       } else {
         const shortUrls = smsJobs.length <= 3 ? await Promise.all(smsJobs.map((j) => shortLink(uid, j.link))) : null;
         text = buildSmsText(smsJobs, withOptOut, shortUrls);
@@ -217,7 +233,8 @@ export async function sendUserNotification({ resend, sms, userId, email, firstNa
       if (held.length) await clearHeld(uid);
       await logNotification({ userId, channel: "sms", status: "sent", recipient: prefs.phoneNumber, jobLinks: smsLinks, providerId: messageId });
       await markAlerted(userId, smsLinks, "sms");
-      if (withOptOut) await logNotification({ userId, channel: "sms-optout-notice", status: "sent", recipient: prefs.phoneNumber, providerId: messageId });
+      if (withOptOut || trialOver) await logNotification({ userId, channel: "sms-optout-notice", status: "sent", recipient: prefs.phoneNumber, providerId: messageId });
+      if (trialOver) await logNotification({ userId, channel: "sms-final-upsell", status: "sent", recipient: prefs.phoneNumber, jobLinks: smsLinks, providerId: messageId });
     } catch (err) {
       // SMS failures are logged but never queued: a retry would hit the same carrier or
       // account limit, and re-queuing would resend the email that already went out.

@@ -13,6 +13,7 @@ import { layout, sendEmail, BRAND } from "@/lib/email";
 import { BANKS, BANK_NAMES } from "@/lib/banks";
 import { ALL_FIRMS, registryBatch } from "@/lib/firms";
 import { contactEmail } from "@/lib/app-user";
+import { trialFor } from "@/lib/alert-trial-days";
 
 export const dynamic = "force-dynamic";
 // The Postgres driver talks to Neon over HTTP. In production Next.js can serve a repeated,
@@ -424,6 +425,21 @@ export async function GET(request) {
             queued++;
           }
         }
+      }
+
+      // How many free accounts past their trial, with texts on, have had their one last text
+      // (lib/notif-send.js buildFinalSmsText). Read with: vercel logs --query "final-texts".
+      try {
+        const textable = allUsers.filter((u) => {
+          const n = u.unsafeMetadata?.notifications;
+          return u.publicMetadata?.subscribed !== true && n?.smsEnabled && n?.phoneNumber && trialFor(u.createdAt).over;
+        });
+        const { rows } = await sql`SELECT DISTINCT recipient FROM notification_log WHERE channel = 'sms-final-upsell'`;
+        const got = new Set(rows.map((r) => r.recipient));
+        const sentTo = textable.filter((u) => got.has(u.unsafeMetadata.notifications.phoneNumber)).length;
+        console.log(`final-texts: ${sentTo} of ${textable.length} trial-ended free users with texts on have had their last text (${textable.length - sentTo} still waiting for a matching role)`);
+      } catch (err) {
+        console.error("final-texts count failed:", err?.message || err);
       }
     }
 

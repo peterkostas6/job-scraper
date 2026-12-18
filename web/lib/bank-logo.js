@@ -7,6 +7,8 @@ import { FIRM_LOGOS } from "@/lib/firm-logos";
 // (BlackRock, some registry firms) get their first letter on a dark tile instead.
 const HAS_LOGO = new Set(["jpmc", "gs", "ms", "bofa", "citi", "db", "barclays", "wells", "mufg", "td", "mizuho", "bmo", "hl", "guggenheim", "macquarie", "piper", "stifel", "blackstone", "jefferies", "ubs", "evercore", "lazard", "moelis", "pjt", "pwp", "williamblair", "lincoln", "leerink", "raine", "ardea", "raymondjames", "truist", "pnc", "santander", "cibc", "rbc", "scotiabank", "rothschild", "schwab"]);
 
+export const hasBankLogo = (key) => HAS_LOGO.has(key) || FIRM_LOGOS.has(key);
+
 export function bankKeyOf(bankKey, bankName) {
   if (bankKey && ALL_FIRMS[bankKey]) return bankKey;
   return Object.keys(BANKS).find((k) => BANKS[k].name === bankName) || null;

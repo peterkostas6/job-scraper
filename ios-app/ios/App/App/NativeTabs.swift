@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import StoreKit
+import WidgetKit
 
 // The app's bottom tab bar is Apple's own UITabBar (system look, haptics, accessibility), laid
 // over the web view. The site decides what each tab does: a tap is sent to the page as a
@@ -77,6 +78,7 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setWidgetToken", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeTabsPlugin?
 
@@ -151,6 +153,21 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve(["requested": scene != nil])
         }
+    }
+
+    // The widgets' key to this account's feed (empty on sign-out), kept where the widget
+    // extension can read it (the shared App Group), then the widgets redraw.
+    @objc func setWidgetToken(_ call: CAPPluginCall) {
+        let shared = UserDefaults(suiteName: "group.com.petespostings.app")
+        let token = call.getString("token") ?? ""
+        if token.isEmpty {
+            shared?.removeObject(forKey: "widgetToken")
+        } else {
+            shared?.set(token, forKey: "widgetToken")
+            if let base = call.getString("base") { shared?.set(base, forKey: "widgetBase") }
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        call.resolve()
     }
 
     // index -1 clears the selection.

@@ -70,5 +70,16 @@
 	<string>Take a photo for your Pete's Postings profile picture.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo for your Pete's Postings profile picture.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.petespostings.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>petespostings</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

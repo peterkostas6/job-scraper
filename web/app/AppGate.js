@@ -151,6 +151,16 @@ export default function AppGate() {
     else if (APP_WEB_ONLY_PATHS.includes(pathname)) window.location.replace("/jobs");
   }, [isLoaded, user, pathname]);
 
+  // Home and Lock Screen widgets: give them this account's widget key (or clear it on sign-out).
+  // App builds before 1.0.1 have no widgets, so the native call just fails quietly there.
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (!user || !hasAppAccess(user)) { nativeTabs.call("setWidgetToken", { token: "" }).catch(() => {}); return; }
+    fetch("/api/app/widget-token").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (d?.token) nativeTabs.call("setWidgetToken", { token: d.token, base: window.location.origin }).catch(() => {});
+    }).catch(() => {});
+  }, [isLoaded, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Tapping a job notification opens that role, and marks that we should ask for a rating.
   useEffect(() => onPushTap((url) => {
     try { localStorage.setItem(REVIEW_PENDING, "1"); } catch {}

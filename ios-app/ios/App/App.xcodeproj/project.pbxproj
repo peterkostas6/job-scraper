@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		08DFA727F0FF7126FC8C0C1B /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A9F94705134C2939C06172 /* NotificationService.swift */; };
+		A37DDAA9F4669A761847A6BC /* PetesNotify.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4ECF7E30FB69169BA2409150 /* PetesNotify.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C8F98182313B67BF4DADE97D /* PetesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5FC57790184C652BC3223F0 /* PetesWidget.swift */; };
 		CD6A3353B321BC38372E7FDD /* PetesWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4903DC85C2DAA5A536D2AAAB /* PetesWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
@@ -30,6 +32,13 @@
 			remoteGlobalIDString = 35A29A45CA668720343F8793;
 			remoteInfo = PetesWidget;
 		};
+		88CC529FCA4A7066005EA9A6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 527B90084C1EDDDA2FCFEB4D;
+			remoteInfo = PetesNotify;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -40,6 +49,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				CD6A3353B321BC38372E7FDD /* PetesWidget.appex in Embed Foundation Extensions */,
+				A37DDAA9F4669A761847A6BC /* PetesNotify.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -47,6 +57,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		E0A9F94705134C2939C06172 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		3FA6EF3CC1981EDBB957F783 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		4ECF7E30FB69169BA2409150 /* PetesNotify.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PetesNotify.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D5FC57790184C652BC3223F0 /* PetesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetesWidget.swift; sourceTree = "<group>"; };
 		3A7ED811DA932EE2C4A0DC50 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		252FA1C286821334311F3229 /* PetesWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PetesWidget.entitlements; sourceTree = "<group>"; };
@@ -82,6 +95,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4FD246E5868F23CC548E03FF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -91,6 +111,7 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				194297B61743E37A7DFE8578 /* PetesWidget */,
+				A88727A1967998AA767ED8A4 /* PetesNotify */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -100,6 +121,7 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				4903DC85C2DAA5A536D2AAAB /* PetesWidget.appex */,
+				4ECF7E30FB69169BA2409150 /* PetesNotify.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -132,6 +154,15 @@
 			path = PetesWidget;
 			sourceTree = "<group>";
 		};
+		A88727A1967998AA767ED8A4 /* PetesNotify */ = {
+			isa = PBXGroup;
+			children = (
+				E0A9F94705134C2939C06172 /* NotificationService.swift */,
+				3FA6EF3CC1981EDBB957F783 /* Info.plist */,
+			);
+			path = PetesNotify;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -148,6 +179,7 @@
 			);
 			dependencies = (
 				C3CA120126502BA4FBAFF838 /* PBXTargetDependency */,
+				128F2269EB40CE4A01A7378A /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -172,6 +204,23 @@
 			name = PetesWidget;
 			productName = PetesWidget;
 			productReference = 4903DC85C2DAA5A536D2AAAB /* PetesWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		527B90084C1EDDDA2FCFEB4D /* PetesNotify */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D2F00B91B014E835458A14A7 /* Build configuration list for PBXNativeTarget "PetesNotify" */;
+			buildPhases = (
+				FBA223AA3CE930EA83DFA974 /* Sources */,
+				4FD246E5868F23CC548E03FF /* Frameworks */,
+				1AA39F8C9DEC3CBE5DEF350B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PetesNotify;
+			productName = PetesNotify;
+			productReference = 4ECF7E30FB69169BA2409150 /* PetesNotify.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -211,6 +260,7 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				35A29A45CA668720343F8793 /* PetesWidget */,
+				527B90084C1EDDDA2FCFEB4D /* PetesNotify */,
 			);
 		};
 /* End PBXProject section */
@@ -231,6 +281,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		2A5DE28AF6A607F8177D4B60 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1AA39F8C9DEC3CBE5DEF350B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -258,6 +315,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FBA223AA3CE930EA83DFA974 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				08DFA727F0FF7126FC8C0C1B /* NotificationService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -265,6 +330,11 @@
 			isa = PBXTargetDependency;
 			target = 35A29A45CA668720343F8793 /* PetesWidget */;
 			targetProxy = E37C8A5126AF71036B9E7498 /* PBXContainerItemProxy */;
+		};
+		128F2269EB40CE4A01A7378A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 527B90084C1EDDDA2FCFEB4D /* PetesNotify */;
+			targetProxy = 88CC529FCA4A7066005EA9A6 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -500,6 +570,55 @@
 			};
 			name = Release;
 		};
+		6736EAD8834A81F7519FA8D3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = VYC68PA4M4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PetesNotify/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PetesNotify;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.petespostings.app.notify;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			};
+			name = Debug;
+		};
+		9D845B2142AB890D4BD27714 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = VYC68PA4M4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PetesNotify/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PetesNotify;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.petespostings.app.notify;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -526,6 +645,15 @@
 			buildConfigurations = (
 				580F088D49F8CAFE90CB1F4E /* Debug */,
 				C4E95739B615CC611CACEFC9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D2F00B91B014E835458A14A7 /* Build configuration list for PBXNativeTarget "PetesNotify" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6736EAD8834A81F7519FA8D3 /* Debug */,
+				9D845B2142AB890D4BD27714 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

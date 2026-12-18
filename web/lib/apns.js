@@ -48,8 +48,13 @@ function post(host, token, body) {
 // Sends one notification to each token. Builds installed from Xcode use Apple's test servers,
 // App Store builds the real ones; a token from the wrong one gets BadDeviceToken, so try both.
 // Returns { sent, dead } — dead tokens (app deleted, notifications turned off) should be dropped.
-export async function sendPush(tokens, { title, body, url }) {
-  const payload = { aps: { alert: { title, body }, sound: "default" }, url };
+// subtitle, logo (an image URL) and threadId are optional. With a logo, mutable-content lets the
+// app's notification extension (ios-app PetesNotify) download it and show it on the alert.
+export async function sendPush(tokens, { title, subtitle, body, url, logo, threadId }) {
+  const aps = { alert: { title, ...(subtitle && { subtitle }), body }, sound: "default" };
+  if (threadId) aps["thread-id"] = threadId;
+  if (logo) aps["mutable-content"] = 1;
+  const payload = { aps, url, ...(logo && { logo }) };
   const out = { sent: 0, dead: [], errors: [] };
   for (const token of tokens) {
     let r = await post(HOSTS.production, token, payload);

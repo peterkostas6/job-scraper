@@ -10,10 +10,25 @@ import { markAlerted } from "@/lib/job-status";
 import { smsSlot, holdJobs, heldJobs, clearHeld } from "@/lib/sms-pacing";
 import { sendPush, apnsConfigured } from "@/lib/apns";
 import { clerkClient } from "@clerk/nextjs/server";
+import { jobLevel, LEVEL_LABEL } from "@/lib/levels";
+import { hasBankLogo } from "@/lib/bank-logo";
 
-// One push for a batch: the single role's title, or a count with the firms.
-function pushMessage(jobs) {
-  if (jobs.length === 1) return { title: `${jobs[0].bank} just posted`, body: jobs[0].title };
+// One push for a batch. A single role: the bank as the title, "City · Level" under it, the role,
+// and the bank's logo (the app's notification extension adds it). Several: a count with the firms.
+// Alerts from one bank stack together on the Lock Screen (threadId).
+export function pushMessage(jobs) {
+  if (jobs.length === 1) {
+    const job = jobs[0];
+    const city = (job.location || "").split(";")[0].replace(/,\s*United States( of America)?/i, "").split(",")[0].trim();
+    const level = LEVEL_LABEL[jobLevel(job.title)];
+    return {
+      title: job.bank,
+      subtitle: [city, level].filter(Boolean).join(" · "),
+      body: job.title,
+      logo: hasBankLogo(job.bankKey) ? `${BRAND.site}/banks/${job.bankKey}.png` : null,
+      threadId: job.bankKey || job.bank,
+    };
+  }
   const banks = [...new Set(jobs.map((j) => j.bank).filter(Boolean))];
   return { title: `${jobs.length} new roles`, body: `${banks.slice(0, 3).join(", ")}${banks.length > 3 ? ` and ${banks.length - 3} more` : ""}` };
 }

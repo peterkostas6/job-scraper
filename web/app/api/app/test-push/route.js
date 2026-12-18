@@ -2,6 +2,7 @@
 // signed-in person's phones, so they can see what an alert looks like and that it arrives.
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { sendPush, apnsConfigured } from "@/lib/apns";
+import { pushMessage } from "@/lib/notif-send";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +14,10 @@ export async function POST() {
   const user = await clerk.users.getUser(userId);
   const tokens = user.unsafeMetadata?.notifications?.pushTokens || [];
   if (!tokens.length) return Response.json({ error: "Turn on notifications first" }, { status: 400 });
+  // Same look as a real alert (lib/notif-send.js pushMessage).
   const out = await sendPush(tokens, {
-    title: "Goldman Sachs just posted",
-    body: "2027 Investment Banking Summer Analyst · New York (test notification)",
+    ...pushMessage([{ bank: "Goldman Sachs", bankKey: "gs", title: "2027 Summer Analyst, Investment Banking", location: "New York, NY, United States" }]),
+    body: "2027 Summer Analyst, Investment Banking (test)",
     url: "/recent",
   });
   if (!out.sent) return Response.json({ error: "Apple didn't accept the notification", detail: out.errors.join("; ") || "device not registered" }, { status: 502 });

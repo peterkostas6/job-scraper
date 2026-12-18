@@ -13,7 +13,7 @@ import BankLogo from "@/lib/bank-logo";
 import { decodeEntities } from "@/lib/text";
 import { capture } from "@/lib/analytics";
 import { matchesAlertPrefs, AREAS, ALL_CITIES, splitCities, joinCities } from "@/lib/alert-options";
-import { LEVELS, DEFAULT_ALERT_LEVELS } from "@/lib/levels";
+import { LEVELS } from "@/lib/levels";
 import { FIRM_LABEL, ALL_FIRMS } from "@/lib/firms";
 import { PLANS } from "@/lib/plans";
 import { hasAppAccess, isTestHost, unlockForTesting } from "@/lib/app-access";
@@ -53,7 +53,8 @@ export default function OnboardingFlow() {
   const { signIn: clerkSignIn, setActive } = useSignIn();
   const [step, setStep] = useState("welcome");
   const [pkg, setPkg] = useState(null); // Apple's Premium package (price in the local currency)
-  const [answers, setAnswers] = useState({ banks: [], levels: DEFAULT_ALERT_LEVELS, city: "", areas: [] });
+  // "What level?" starts with only Internship picked (Pete); people tap to add more.
+  const [answers, setAnswers] = useState({ banks: [], levels: ["intern"], city: "", areas: [] });
   const [restored, setRestored] = useState(false);
   const [jobs, setJobs] = useState(null);
   const [busy, setBusy] = useState(false);

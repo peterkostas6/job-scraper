@@ -18,7 +18,7 @@ import { useTrackSignup } from "@/lib/use-track-signup";
 import { PLANS, PLAN_KEYS, planPrice } from "@/lib/plans";
 import { trialFor } from "@/lib/alert-trial-days";
 import { openBillingPortal, canManageSubscription, deleteAccount } from "@/lib/billing";
-import { isApp } from "@/lib/app-access";
+import { isApp, APP_STORE_URL } from "@/lib/app-access";
 import { isAppOnly } from "@/lib/app-user";
 import { enablePush, pushPermission, openAppSettings } from "@/lib/native";
 import StartFlow from "@/app/start/StartFlow";
@@ -3089,6 +3089,10 @@ export default function Home() {
               <Link href="/terms" className="text-link">Terms of Service</Link>
               <span aria-hidden="true"> &middot; </span>
               <a href="mailto:pete@petespostings.com" className="text-link" onClick={() => capture("contact_clicked", { where: "footer" })}>Contact</a>
+              {!inApp && <>
+                <span aria-hidden="true"> &middot; </span>
+                <a href={APP_STORE_URL} className="text-link" target="_blank" rel="noopener" onClick={() => capture("app_store_clicked", { where: "footer" })}>Get the iPhone app</a>
+              </>}
             </p>
           </div>
         </div>

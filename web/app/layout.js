@@ -49,6 +49,8 @@ export const metadata = {
     index: true,
     follow: true,
   },
+  // Safari on iPhone shows its "Open in the App Store" banner. Never shown inside the app's web view.
+  itunes: { appId: "6838888333" },
   // Proves to Meta (Business Settings → Domains) that we own petespostings.com.
   verification: {
     other: { "facebook-domain-verification": "pvzc5cu4hbtidvhwugpzo6ofrmqebj" },

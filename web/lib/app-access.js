@@ -1,6 +1,10 @@
 // The iPhone app (ios-app/) has a hard paywall: only paying accounts get past onboarding.
 // A Premium subscription bought on the website counts too. The website itself never uses this.
 
+// The iPhone app's App Store listing (live since 2026-12-17).
+export const APP_STORE_ID = "6838888333";
+export const APP_STORE_URL = `https://apps.apple.com/us/app/petes-postings/id${APP_STORE_ID}`;
+
 export const isApp = () => typeof navigator !== "undefined" && /PetesPostingsApp/.test(navigator.userAgent);
 
 // Until Apple in-app purchase is connected, Subscribe on the dev site and localhost unlocks the

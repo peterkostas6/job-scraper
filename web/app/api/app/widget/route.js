@@ -1,5 +1,5 @@
 // GET /api/app/widget?t=<key> — what the iPhone widgets show: the newest live roles matching
-// this user's alert preferences (last 7 days), and how many matched in the last 24 hours.
+// this user's alert preferences (last 30 days), and how many matched in the last 24 hours.
 // Premium only, like the app; anyone else gets { locked: true }.
 import { sql } from "@vercel/postgres";
 import { clerkClient } from "@clerk/nextjs/server";
@@ -12,7 +12,7 @@ import { hasBankLogo } from "@/lib/bank-logo";
 
 export const dynamic = "force-dynamic";
 
-const MAX_ROLES = 6;
+const MAX_ROLES = 10;
 const DAY = 86400000;
 
 export async function GET(request) {
@@ -32,7 +32,7 @@ export async function GET(request) {
       SELECT link, title, bank, bank_key, location, category,
         EXTRACT(EPOCH FROM detected_at)::bigint * 1000 AS detected_at_ms
       FROM jobs
-      WHERE is_live AND NOT link_dead AND detected_at > NOW() - INTERVAL '7 days'
+      WHERE is_live AND NOT link_dead AND detected_at > NOW() - INTERVAL '30 days'
       ORDER BY detected_at DESC
     `;
     const now = Date.now();

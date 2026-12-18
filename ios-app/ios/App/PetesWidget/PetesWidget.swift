@@ -167,7 +167,7 @@ private func message(for state: FeedState) -> String? {
     switch state {
     case .signedOut: return "Open Pete's Postings to sign in."
     case .locked: return "Open the app to get Premium and see new roles here."
-    case .roles(_, let roles): return roles.isEmpty ? "No new matches this week. They'll show up here the second they post." : nil
+    case .roles(_, let roles): return roles.isEmpty ? "No new matches this month. They'll show up here the second they post." : nil
     }
 }
 
@@ -177,22 +177,31 @@ struct LatestRolesView: View {
     let entry: RolesEntry
     @Environment(\.widgetFamily) var family
 
+    // Roles per size: medium 3, large 6, extra large (iOS 27 iPhones) 10.
+    private var rowCount: Int {
+        if #available(iOS 27.0, *), family == .systemExtraLargePortrait { return 10 }
+        return family == .systemLarge ? 6 : 3
+    }
+    private var big: Bool { rowCount > 3 }
+
     var body: some View {
         Group {
             if let text = message(for: entry.state) {
                 Message(text: text)
+            } else if case .roles(_, let roles) = entry.state, family == .systemSmall {
+                smallView(roles.first)
             } else if case .roles(let newToday, let roles) = entry.state {
-                VStack(alignment: .leading, spacing: family == .systemLarge ? 10 : 7) {
+                VStack(alignment: .leading, spacing: big ? 10 : 7) {
                     HStack(spacing: 7) {
                         Logo()
                         Text("Latest roles").font(.system(size: 13, weight: .bold)).foregroundColor(cream)
                         Spacer()
                         if newToday > 0 { Text("\(newToday) today").font(.system(size: 12, weight: .semibold)).foregroundColor(coral) }
                     }
-                    ForEach(roles.prefix(family == .systemLarge ? 6 : 3), id: \.self) { role in
+                    ForEach(roles.prefix(rowCount), id: \.self) { role in
                         Link(destination: appLink(role.path)) {
                             HStack(spacing: 9) {
-                                BankMark(role: role, logos: entry.logos, size: family == .systemLarge ? 32 : 28)
+                                BankMark(role: role, logos: entry.logos, size: big ? 32 : 28)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(role.title).font(.system(size: 13, weight: .semibold)).foregroundColor(cream).lineLimit(1)
                                     Text(role.bank + (role.location.isEmpty ? "" : " · " + role.location)).font(.system(size: 11)).foregroundColor(cream.opacity(0.6)).lineLimit(1)
@@ -207,8 +216,34 @@ struct LatestRolesView: View {
             }
         }
         .widgetBackground(navy)
-        .widgetURL(appLink("/recent"))
+        .widgetURL(appLink(family == .systemSmall ? (latestPath ?? "/recent") : "/recent"))
     }
+
+    private var latestPath: String? { if case .roles(_, let roles) = entry.state { return roles.first?.path }; return nil }
+
+    // Small: just the newest match, like a mini job alert.
+    @ViewBuilder private func smallView(_ role: Role?) -> some View {
+        if let role = role {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    BankMark(role: role, logos: entry.logos, size: 34)
+                    Spacer()
+                    Text(ago(role.detectedAt, from: entry.date)).font(.system(size: 12, weight: .semibold)).foregroundColor(coral)
+                }
+                Spacer(minLength: 6)
+                Text(role.title).font(.system(size: 14, weight: .bold)).foregroundColor(cream).lineLimit(3)
+                Text(role.bank).font(.system(size: 11)).foregroundColor(cream.opacity(0.6)).lineLimit(1).padding(.top, 3)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        } else {
+            Message(text: message(for: entry.state) ?? "")
+        }
+    }
+}
+
+private var latestFamilies: [WidgetFamily] {
+    if #available(iOS 27.0, *) { return [.systemSmall, .systemMedium, .systemLarge, .systemExtraLargePortrait] }
+    return [.systemSmall, .systemMedium, .systemLarge]
 }
 
 struct LatestRolesWidget: Widget {
@@ -218,7 +253,7 @@ struct LatestRolesWidget: Widget {
         }
         .configurationDisplayName("Latest roles")
         .description("Your newest matching roles, the moment banks post them.")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies(latestFamilies)
     }
 }
 

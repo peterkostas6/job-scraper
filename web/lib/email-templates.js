@@ -7,7 +7,11 @@ const C = { navy: "#1e293b", text: "#1f2937", muted: "#4b5563", hairline: "#e2e8
 // ---------- Job alert (transactional: user opted in to alerts) ----------
 const MAX_LISTED = 20;
 
-export function alertEmail({ jobs: allJobs, firstName, userId }) {
+const APP_STORE_LINK = "https://apps.apple.com/us/app/petes-postings/id6838888333";
+// Opens the App Store straight to "Write a Review".
+const APP_REVIEW_URL = "https://apps.apple.com/app/id6838888333?action=write-review";
+
+export function alertEmail({ jobs: allJobs, firstName, userId, hasApp = false }) {
   // Cap the list so a backlog never produces a 100-row email; the CTA covers the rest.
   const jobs = allJobs.slice(0, MAX_LISTED);
   const hidden = allJobs.length - jobs.length;
@@ -54,6 +58,10 @@ export function alertEmail({ jobs: allJobs, firstName, userId }) {
     intro: `${firstName ? `Hi ${escapeHtml(firstName)}, ` : ""}${n === 1 ? "this posting" : "these postings"} went live in the last few minutes. Early applications get read first.`,
     body,
     cta: { label: "See every recent posting", url: `${BRAND.site}/recent` },
+    // App users: ask for a review. Everyone else: point them to the app.
+    outro: hasApp
+      ? `<span style="font-size:14px;color:${C.muted};">Enjoying Pete&rsquo;s Postings? <a href="${APP_REVIEW_URL}" style="color:${C.navy};font-weight:600;">Leave a quick review on the App Store</a>. It helps other students find us.</span>`
+      : `<span style="font-size:14px;color:${C.muted};">Get alerts as push notifications: <a href="${APP_STORE_LINK}" style="color:${C.navy};font-weight:600;">download the iPhone app</a>.</span>`,
     footer,
   });
   const text = textVersion([
@@ -61,6 +69,8 @@ export function alertEmail({ jobs: allJobs, firstName, userId }) {
     "",
     ...banks.flatMap((bank) => [bank.toUpperCase(), ...grouped[bank].map((j) => `- ${j.title} (${j.location || "location not listed"})\n  ${j.link}`), ""]),
     `See every recent posting: ${BRAND.site}/recent`,
+    "",
+    hasApp ? `Enjoying Pete's Postings? Leave a quick review on the App Store: ${APP_REVIEW_URL}` : `Get alerts as push notifications in the iPhone app: ${APP_STORE_LINK}`,
   ], footer);
   return { subject, html, text };
 }

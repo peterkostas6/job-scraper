@@ -100,6 +100,11 @@ export function openAppSettings() {
   return nativeTabs.call("openSettings", {}).catch(() => null);
 }
 
+// Apple's rating sheet. App builds before 1.0.1 don't have it, so this quietly does nothing there.
+export function requestReview() {
+  return nativeTabs.call("requestReview", {}).catch(() => null);
+}
+
 // Tapping a notification opens the role it's about (the push carries a /j/ link).
 export function onPushTap(open) {
   const Push = plugin("PushNotifications");

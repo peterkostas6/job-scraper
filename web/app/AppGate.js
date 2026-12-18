@@ -6,8 +6,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { isApp, hasAppAccess, APP_OPEN_PATHS, APP_WEB_ONLY_PATHS } from "@/lib/app-access";
-import { onPushTap, nativeTabs } from "@/lib/native";
+import { onPushTap, nativeTabs, requestReview } from "@/lib/native";
 import AppTour from "./AppTour";
+
+const REVIEW_PENDING = "pp_review_pending";
+const REVIEW_ASKED_AT = "pp_review_asked_at";
 
 // Drives the app's native tab bar from the page: shows it on screens that have the site's
 // .tabbar (hidden in the app), keeps its selected tab in step, and turns native taps into clicks
@@ -148,8 +151,35 @@ export default function AppGate() {
     else if (APP_WEB_ONLY_PATHS.includes(pathname)) window.location.replace("/jobs");
   }, [isLoaded, user, pathname]);
 
-  // Tapping a job notification opens that role.
-  useEffect(() => onPushTap((url) => { window.location.href = url; }), []);
+  // Tapping a job notification opens that role, and marks that we should ask for a rating.
+  useEffect(() => onPushTap((url) => {
+    try { localStorage.setItem(REVIEW_PENDING, "1"); } catch {}
+    window.location.href = url;
+  }), []);
+
+  // Rating prompt: after someone opens a role from a notification. The role usually opens in
+  // Safari, so ask once they're back in the app and have been here a few seconds. Our own cap
+  // (one ask per 60 days) sits on top of Apple's (3 a year).
+  useEffect(() => {
+    let timer;
+    const tryAsk = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      let pending = false, last = 0;
+      try { pending = localStorage.getItem(REVIEW_PENDING) === "1"; last = Number(localStorage.getItem(REVIEW_ASKED_AT)) || 0; } catch {}
+      if (!pending) return;
+      timer = setTimeout(() => {
+        if (document.visibilityState !== "visible") return;
+        try { localStorage.removeItem(REVIEW_PENDING); } catch {}
+        if (Date.now() - last < 60 * 86400000) return;
+        try { localStorage.setItem(REVIEW_ASKED_AT, String(Date.now())); } catch {}
+        requestReview();
+      }, 3000);
+    };
+    tryAsk();
+    document.addEventListener("visibilitychange", tryAsk);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", tryAsk); };
+  }, []);
 
   // The first-time tour (flag set at the end of onboarding) runs on the jobs screen.
   return (

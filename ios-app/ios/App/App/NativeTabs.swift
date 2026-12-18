@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import StoreKit
 
 // The app's bottom tab bar is Apple's own UITabBar (system look, haptics, accessibility), laid
 // over the web view. The site decides what each tab does: a tap is sent to the page as a
@@ -75,6 +76,7 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeTabsPlugin?
 
@@ -134,6 +136,20 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
             if #available(iOS 16.0, *) { link = UIApplication.openNotificationSettingsURLString }
             guard let url = URL(string: link) else { return call.resolve(["opened": false]) }
             UIApplication.shared.open(url) { ok in call.resolve(["opened": ok]) }
+        }
+    }
+
+    // Apple's "Enjoying Pete's Postings?" rating sheet. iOS decides whether it actually shows
+    // (at most 3 times a year per person, never in TestFlight), so this can't nag.
+    @objc func requestReview(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let scene = UIApplication.shared.connectedScenes
+                .first { $0.activationState == .foregroundActive } as? UIWindowScene
+            if let scene = scene {
+                if #available(iOS 16.0, *) { AppStore.requestReview(in: scene) }
+                else { SKStoreReviewController.requestReview(in: scene) }
+            }
+            call.resolve(["requested": scene != nil])
         }
     }
 

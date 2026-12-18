@@ -169,7 +169,7 @@ export async function sendUserNotification({ resend, sms, userId, email, firstNa
         const short = await shortLink(uid, j.link, "email");
         return short ? { ...j, link: `https://${short}` } : j;
       }));
-      const { subject, html, text } = alertEmail({ jobs: emailJobs, firstName, userId: uid });
+      const { subject, html, text } = alertEmail({ jobs: emailJobs, firstName, userId: uid, hasApp: Boolean(prefs?.pushTokens?.length) });
       // Same user + same set of links = same key, so a retry never double-sends.
       const linkHash = crypto.createHash("sha256").update(jobs.map((j) => j.link).sort().join("|")).digest("hex").slice(0, 16);
       const sent = await sendEmail(resend, {

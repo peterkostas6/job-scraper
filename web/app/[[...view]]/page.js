@@ -9,7 +9,7 @@ import { BANKS } from "@/lib/banks";
 import BankLogo from "@/lib/bank-logo";
 import { decodeEntities } from "@/lib/text";
 import { JOB_TYPES as ALERT_JOB_TYPES, AREAS, CITIES, matchesAlertPrefs } from "@/lib/alert-options";
-import { jobLevel, LEVEL_LABEL, LEVELS } from "@/lib/levels";
+import { jobLevel, LEVEL_LABEL, LEVELS, levelsFromPrefs } from "@/lib/levels";
 import { ALL_FIRMS, FIRM_TYPES, FIRM_COUNT } from "@/lib/firms";
 import FirmPicker from "@/app/FirmPicker";
 import { track } from "@/lib/track";
@@ -175,7 +175,10 @@ function ProWelcomeModal({ onClose, onSetupAlerts, activated, timedOut }) {
 
 // Alert settings before anything is loaded; saved settings are merged over these.
 const NOTIF_DEFAULTS = { enabled: false, banks: [], categories: [], jobType: "all", smsEnabled: false, phoneNumber: "", smsConsent: false, location: "", pushEnabled: false };
-const alertSettingsKey = (p) => JSON.stringify(Object.keys(NOTIF_DEFAULTS).map((k) => p?.[k] ?? null));
+// Levels are stored separately from the defaults above, so they join the key here (sorted, so the
+// order chips were tapped in doesn't count as a change). Without them, changing only the level
+// left Save disabled.
+const alertSettingsKey = (p) => JSON.stringify([...Object.keys(NOTIF_DEFAULTS).map((k) => p?.[k] ?? null), [...levelsFromPrefs(p)].sort()]);
 
 // ---- HOMEPAGE ----
 // Every posting is US-based, so ", United States" only pushes the city out of view.

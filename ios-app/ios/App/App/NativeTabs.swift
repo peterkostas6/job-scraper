@@ -108,14 +108,18 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // The small buzz iPhone apps give on taps: "light" for buttons and links, "medium" for big
     // actions, "selection" for switches and chips, "success" when something is saved.
+    // strong: the big coral buttons get a heavy thump (Duolingo-style); "medium" is a crisp, firm
+    // tap at full strength.
     @objc func haptic(_ call: CAPPluginCall) {
         let style = call.getString("style") ?? "light"
+        let strong = call.getBool("strong") ?? false
         DispatchQueue.main.async {
             switch style {
             case "selection": UISelectionFeedbackGenerator().selectionChanged()
             case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
-            case "medium": UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            case "medium" where strong: UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1.0)
+            case "medium": UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 1.0)
+            default: UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 1.0)
             }
             call.resolve()
         }

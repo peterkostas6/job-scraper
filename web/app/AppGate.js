@@ -33,16 +33,18 @@ function whenSettled(quiet = 180, max = 2500) {
 
 const SHEETS = ".alx-wrap, .acct-wrap, .mfs-wrap, .modal-overlay, .cl-modalBackdrop, .app-splash";
 
-// A light buzz on every tap of a button or link, a softer tick on switches and chips, and a
-// firmer one on the big coral buttons, like a native iPhone app. Only real taps (not the clicks
-// the native tab bar sends, which buzz on their own).
+// Duolingo-strength buzzes (Pete): a firm one on every button or link, a light tap on switches
+// and chips, and the strongest thump on the big coral buttons. Only real taps (not the clicks the
+// native tab bar sends, which buzz on their own). strong: app 1.0.1+ makes it a heavy thump;
+// older builds ignore it and give their firmest (medium).
 function buzz(e) {
   if (!e.isTrusted) return;
   const el = e.target.closest?.('button, a[href], [role="switch"], [role="button"], input[type="checkbox"], input[type="radio"], label');
   if (!el || el.disabled) return;
-  const style = el.matches('[role="switch"], [aria-pressed], input[type="checkbox"], input[type="radio"], label') ? "selection"
-    : el.matches(".ob-btn, .alx-save, .tour-next, .nav-upgrade") ? "medium" : "light";
-  nativeTabs.call("haptic", { style }).catch(() => {});
+  // Onboarding answer tiles are choices, but they get a firm tap like Duolingo's answers.
+  const chip = el.matches('[role="switch"], [aria-pressed], input[type="checkbox"], input[type="radio"], label') && !el.matches(".ob-tile");
+  const big = el.matches(".ob-btn, .alx-save, .tour-next, .nav-upgrade");
+  nativeTabs.call("haptic", chip ? { style: "light" } : { style: "medium", strong: big }).catch(() => {});
 }
 
 function NativeTabBridge() {

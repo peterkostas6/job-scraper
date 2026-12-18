@@ -14,7 +14,8 @@ export const TOUR_KEY = "pp_app_tour";
 export const TOUR_SEEN_KEY = "pp_app_tour_seen"; // set once finished or skipped: never again
 
 const STEPS = [
-  { sel: ".jobs-list-browse", title: "Your jobs", body: "The newest roles, matched to your picks.", radius: 22, maxH: 0.42 },
+  // rows: the box ends on the bottom edge of the last whole one that fits, never through a job.
+  { sel: ".jobs-list-browse", title: "Your jobs", body: "The newest roles, matched to your picks.", radius: 22, maxH: 0.42, rows: ".job-row, .job-row-header, .jsec-head" },
   { sel: ".tabbar .tab-main", title: "Your preferences", body: "Change what I notify you about.", round: true },
   { sel: ".tabbar > :nth-child(3)", title: "Saved roles", body: "Save roles and mark them Applied.", radius: 16 },
   { sel: ".tabbar > :nth-child(5)", title: "Your account", body: "Settings and subscription. Good luck!", radius: 16, happy: true },
@@ -43,7 +44,9 @@ export default function AppTour() {
   useLayoutEffect(() => {
     if (step < 0 || step >= STEPS.length) return;
     const s = STEPS[step];
-    let tries = 0, timer;
+    let tries = 0, timer, watching = false;
+    // The list may still be loading or opening a section: measure again whenever it changes size.
+    const ro = !s.sel.startsWith(".tabbar") && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => measure()) : null;
     const measure = () => {
       const el = document.querySelector(s.sel);
       if (!el) {
@@ -61,8 +64,13 @@ export default function AppTour() {
         setBox({ left: -4, top: window.innerHeight - tabH, width: window.innerWidth + 8, height: tabH + 4, radius: 0, aim });
         return;
       }
+      if (ro && !watching) { ro.observe(el); watching = true; }
       const r = el.getBoundingClientRect();
-      const h = s.maxH ? Math.min(r.height, window.innerHeight * s.maxH) : r.height;
+      let h = s.maxH ? Math.min(r.height, window.innerHeight * s.maxH) : r.height;
+      if (s.rows && h < r.height) {
+        const fits = [...el.querySelectorAll(s.rows)].map((row) => row.getBoundingClientRect().bottom).filter((b) => b <= r.top + h + 1);
+        if (fits.length) h = Math.max(...fits) - r.top;
+      }
       if (s.round) {
         const d = Math.max(r.width, r.height) + PAD * 2;
         setBox({ left: r.left + r.width / 2 - d / 2, top: r.top + r.height / 2 - d / 2, width: d, height: d, radius: d / 2 });
@@ -72,7 +80,7 @@ export default function AppTour() {
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => { clearTimeout(timer); window.removeEventListener("resize", measure); };
+    return () => { clearTimeout(timer); ro?.disconnect(); window.removeEventListener("resize", measure); };
   }, [step]);
 
   // Type this step's words out letter by letter (all at once for people who turn off motion).

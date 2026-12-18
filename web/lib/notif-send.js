@@ -12,6 +12,7 @@ import { sendPush, apnsConfigured } from "@/lib/apns";
 import { clerkClient } from "@clerk/nextjs/server";
 import { jobLevel, LEVEL_LABEL } from "@/lib/levels";
 import { hasBankLogo } from "@/lib/bank-logo";
+import { bumpBadge } from "@/lib/push-badge";
 
 // One push for a batch. A single role: the bank as the title, "City · Level" under it, the role,
 // and the bank's logo (the app's notification extension adds it). Several: a count with the firms.
@@ -264,7 +265,8 @@ export async function sendUserNotification({ resend, sms, userId, email, firstNa
   if (push && !smsOnly && prefs?.pushEnabled && prefs?.pushTokens?.length && apnsConfigured()) {
     try {
       const short = jobs.length === 1 ? await shortLink(uid, jobs[0].link, "push") : null;
-      const out = await sendPush(prefs.pushTokens, { ...pushMessage(jobs), url: short ? `https://${short}` : "/recent" });
+      const badge = userId ? await bumpBadge(userId, jobs.length) : null;
+      const out = await sendPush(prefs.pushTokens, { ...pushMessage(jobs), url: short ? `https://${short}` : "/recent", ...(badge != null && { badge }) });
       result.pushSent = out.sent > 0;
       if (out.dead.length && userId) {
         // Phones that deleted the app or turned notifications off.

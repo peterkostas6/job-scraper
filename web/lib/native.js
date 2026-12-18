@@ -100,6 +100,11 @@ export function openAppSettings() {
   return nativeTabs.call("openSettings", {}).catch(() => null);
 }
 
+// Clears the red number on the app icon. Resolves only on builds that have it (1.0.1+).
+export function clearIconBadge() {
+  return nativeTabs.call("clearBadge", {});
+}
+
 // Apple's rating sheet. App builds before 1.0.1 don't have it, so this quietly does nothing there.
 export function requestReview() {
   return nativeTabs.call("requestReview", {}).catch(() => null);

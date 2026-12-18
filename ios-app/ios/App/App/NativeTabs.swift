@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import StoreKit
 import WidgetKit
+import UserNotifications
 
 // The app's bottom tab bar is Apple's own UITabBar (system look, haptics, accessibility), laid
 // over the web view. The site decides what each tab does: a tap is sent to the page as a
@@ -79,6 +80,7 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setWidgetToken", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearBadge", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeTabsPlugin?
 
@@ -156,6 +158,15 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
                 else { SKStoreReviewController.requestReview(in: scene) }
             }
             call.resolve(["requested": scene != nil])
+        }
+    }
+
+    // The red number on the app icon goes away when the app is opened.
+    @objc func clearBadge(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if #available(iOS 16.0, *) { UNUserNotificationCenter.current().setBadgeCount(0) }
+            else { UIApplication.shared.applicationIconBadgeNumber = 0 }
+            call.resolve()
         }
     }
 

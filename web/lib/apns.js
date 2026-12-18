@@ -50,8 +50,10 @@ function post(host, token, body) {
 // Returns { sent, dead } — dead tokens (app deleted, notifications turned off) should be dropped.
 // subtitle, logo (an image URL) and threadId are optional. With a logo, mutable-content lets the
 // app's notification extension (ios-app PetesNotify) download it and show it on the alert.
-export async function sendPush(tokens, { title, subtitle, body, url, logo, threadId }) {
+// badge: the red number on the app icon (omit it to leave the icon as it is).
+export async function sendPush(tokens, { title, subtitle, body, url, logo, threadId, badge }) {
   const aps = { alert: { title, ...(subtitle && { subtitle }), body }, sound: "default" };
+  if (Number.isInteger(badge)) aps.badge = badge;
   if (threadId) aps["thread-id"] = threadId;
   if (logo) aps["mutable-content"] = 1;
   const payload = { aps, url, ...(logo && { logo }) };

@@ -3,6 +3,7 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { sendPush, apnsConfigured } from "@/lib/apns";
 import { pushMessage } from "@/lib/notif-send";
+import { bumpBadge } from "@/lib/push-badge";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export async function POST() {
     ...pushMessage([{ bank: "Goldman Sachs", bankKey: "gs", title: "2027 Summer Analyst, Investment Banking", location: "New York, NY, United States" }]),
     body: "2027 Summer Analyst, Investment Banking (test)",
     url: "/recent",
+    ...(await bumpBadge(userId, 1).then((badge) => (badge != null ? { badge } : {}))),
   });
   if (!out.sent) return Response.json({ error: "Apple didn't accept the notification", detail: out.errors.join("; ") || "device not registered" }, { status: 502 });
   return Response.json({ sent: out.sent });

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { isApp, hasAppAccess, APP_OPEN_PATHS, APP_WEB_ONLY_PATHS } from "@/lib/app-access";
-import { onPushTap, nativeTabs, requestReview } from "@/lib/native";
+import { onPushTap, nativeTabs, requestReview, clearIconBadge } from "@/lib/native";
 import AppTour from "./AppTour";
 
 const REVIEW_PENDING = "pp_review_pending";
@@ -161,6 +161,19 @@ export default function AppGate() {
     fetch("/api/app/widget-token").then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (d?.token) nativeTabs.call("setWidgetToken", { token: d.token, base: window.location.origin }).catch(() => {});
     }).catch(() => {});
+  }, [isLoaded, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opening the app clears the red number on its icon, here and on the server's count. Builds
+  // without clearBadge reject, so the server never starts badging them.
+  useEffect(() => {
+    if (!isLoaded || !user) return;
+    const clear = () => {
+      if (document.visibilityState !== "visible") return;
+      clearIconBadge().then(() => fetch("/api/app/badge", { method: "POST" })).catch(() => {});
+    };
+    clear();
+    document.addEventListener("visibilitychange", clear);
+    return () => document.removeEventListener("visibilitychange", clear);
   }, [isLoaded, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tapping a job notification opens that role, and marks that we should ask for a rating.

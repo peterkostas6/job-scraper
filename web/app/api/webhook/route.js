@@ -10,6 +10,7 @@ import { sendEmail } from "@/lib/email";
 import { newMemberEmail, NEW_MEMBER_NOTICE_TO } from "@/lib/email-templates";
 import { captureServer } from "@/lib/posthog-server";
 import { provisionGuestCheckout } from "@/lib/guest-checkout";
+import { sendStripeSubscriptionToRevenueCat } from "@/lib/revenuecat-stripe";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -54,6 +55,12 @@ export async function POST(req) {
           stripeSubscriptionId: session.subscription,
         },
       });
+    }
+
+    // RevenueCat's dashboard counts web subscribers too (lib/revenuecat-stripe.js). A failure
+    // only goes to the logs; the daily /api/cron/revenuecat-sync sends it again.
+    if (clerkUserId && session.subscription) {
+      await sendStripeSubscriptionToRevenueCat(clerkUserId, session.subscription).catch((err) => console.error("RevenueCat Stripe sync failed:", err.message));
     }
 
     // Same event IDs the browser uses on the welcome step, so Meta counts each once.

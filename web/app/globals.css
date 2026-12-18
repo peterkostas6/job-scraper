@@ -5022,7 +5022,14 @@ input, select { border-radius: 12px; }
 /* Product shot: the one big elevated object */
 .ss-shot { max-width: 1040px; margin: 2.5rem auto 0; padding: 0 1.5rem; }
 /* Hero link + latest roles table: same style as the launchthen.com leaderboard */
-.ss-discover-row { margin-top: 2rem; }
+.ss-discover-row { margin-top: 2rem; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+/* App Store badge: Apple's black badge (black fill, hairline grey border, white Apple logo + text) */
+.app-badge { display: inline-flex; align-items: center; gap: 0.55rem; height: 56px; padding: 0 1.25rem 0 1rem; border-radius: 12px; background: #000; border: 1px solid #A6A6A6; color: #fff; text-decoration: none; transition: transform 160ms var(--ease-out); }
+.app-badge:hover { transform: translateY(-1px); }
+.app-badge:active { transform: scale(0.96); }
+.app-badge-logo { width: 26px; height: 26px; margin-top: -3px; }
+.app-badge-text { display: flex; flex-direction: column; align-items: flex-start; font-size: 1.45rem; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+.app-badge-text small { font-size: 0.68rem; font-weight: 500; letter-spacing: 0; margin-bottom: 2px; }
 .ss-discover { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0; border: none; background: none; font: inherit; font-size: 1.05rem; font-weight: 600; color: var(--forest-blue); cursor: pointer; }
 .ss-discover span { transition: transform 160ms var(--ease-out); }
 .ss-discover:hover span { transform: translateX(3px); }
@@ -5242,7 +5249,8 @@ input, select { border-radius: 12px; }
   .ss-logos { margin-top: 1.75rem; }
   .ss-logos-label { margin-bottom: 0.6rem; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; }
   .ss-shot { margin-top: 1.25rem; padding: 0 0.75rem; }
-  .ss-discover-row { margin-top: 1.1rem; }
+  .ss-discover-row { margin-top: 1.25rem; align-items: flex-start; gap: 1rem; }
+  .app-badge { height: 52px; }
   .ss-discover { font-family: var(--mono); font-size: 0.86rem; }
   .lb { padding: 1.1rem 1rem 0; border-radius: 20px; }
   .lb-head h2 { font-size: 1.1rem; }

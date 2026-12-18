@@ -1,4 +1,4 @@
-// GET /api/cron/revenuecat-sync: daily. Sends every active (or trialing) Stripe subscription to
+// GET /api/cron/revenuecat-sync: hourly. Sends every active (or trialing) Stripe subscription to
 // RevenueCat under its Pete's Postings user id. Safe to repeat: RevenueCat just refreshes it.
 // The first run brings in subscribers from before the Stripe ↔ RevenueCat link; after that it
 // catches anything the checkout webhook missed. Vercel runs crons on production only.

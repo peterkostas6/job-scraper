@@ -58,7 +58,7 @@ export async function POST(req) {
     }
 
     // RevenueCat's dashboard counts web subscribers too (lib/revenuecat-stripe.js). A failure
-    // only goes to the logs; the daily /api/cron/revenuecat-sync sends it again.
+    // only goes to the logs; the hourly /api/cron/revenuecat-sync sends it again.
     if (clerkUserId && session.subscription) {
       await sendStripeSubscriptionToRevenueCat(clerkUserId, session.subscription).catch((err) => console.error("RevenueCat Stripe sync failed:", err.message));
     }

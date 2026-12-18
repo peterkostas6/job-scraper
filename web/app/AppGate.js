@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
-import { isApp, hasAppAccess, APP_OPEN_PATHS, APP_WEB_ONLY_PATHS } from "@/lib/app-access";
+import { isApp, hasAppAccess, APP_OPEN_PATHS, APP_WEB_ONLY_PATHS, needsAppUpdate, APP_STORE_URL } from "@/lib/app-access";
 import { onPushTap, nativeTabs, requestReview, clearIconBadge } from "@/lib/native";
 import AppTour from "./AppTour";
 
@@ -205,6 +205,18 @@ export default function AppGate() {
     document.addEventListener("visibilitychange", tryAsk);
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", tryAsk); };
   }, []);
+
+  // Too old an app version (MIN_APP_VERSION in lib/app-access.js): nothing but the update page.
+  const [mustUpdate, setMustUpdate] = useState(false);
+  useEffect(() => setMustUpdate(needsAppUpdate()), []);
+  if (mustUpdate) return (
+    <div className="app-update" role="dialog" aria-modal="true" aria-labelledby="app-update-h">
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="12.5" width="48" height="9" rx="3" fill="#FF6B5B" /><rect x="8" y="27.5" width="38" height="9" rx="3" fill="#F4EDE0" /><rect x="8" y="42.5" width="26" height="9" rx="3" fill="#F4EDE0" opacity=".4" /></svg>
+      <h1 id="app-update-h">Time to update</h1>
+      <p>This version of Pete&rsquo;s Postings is out of date. Update to keep getting alerts the second roles post.</p>
+      <a className="app-update-btn" href={APP_STORE_URL}>Update on the App Store</a>
+    </div>
+  );
 
   // The first-time tour (flag set at the end of onboarding) runs on the jobs screen.
   return (

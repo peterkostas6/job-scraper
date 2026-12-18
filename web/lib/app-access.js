@@ -5,6 +5,22 @@
 export const APP_STORE_ID = "6838888333";
 export const APP_STORE_URL = `https://apps.apple.com/us/app/petes-postings/id${APP_STORE_ID}`;
 
+// Force update: app versions older than this get a full-screen "Update Pete's Postings" page.
+// null = off. Only set it once that version is live on the App Store (people must be able to get it).
+export const MIN_APP_VERSION = null;
+
+// The app's version from its user agent ("PetesPostingsApp/1.0.1"); builds before 1.0.1 all say "1.0".
+export function appVersion() {
+  const m = typeof navigator !== "undefined" && navigator.userAgent.match(/PetesPostingsApp\/([\d.]+)/);
+  return m ? m[1] : null;
+}
+const olderThan = (a, b) => {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); }
+  return false;
+};
+export const needsAppUpdate = () => Boolean(MIN_APP_VERSION && appVersion() && olderThan(appVersion(), MIN_APP_VERSION));
+
 export const isApp = () => typeof navigator !== "undefined" && /PetesPostingsApp/.test(navigator.userAgent);
 
 // Until Apple in-app purchase is connected, Subscribe on the dev site and localhost unlocks the

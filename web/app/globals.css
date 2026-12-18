@@ -7509,3 +7509,9 @@ html.in-app body { min-height: 100svh; }
 .in-app .jobs-list-browse .job-posted { display: none; } /* the Today / Yesterday / This week sections already say when */
 .jsec-all { display: block; width: 100%; padding: 0.85rem 1rem; border: 0; border-bottom: 1px solid rgba(20, 33, 61, 0.08); background: none; color: var(--pp-navy, #14213D); font: inherit; font-size: 0.9rem; font-weight: 700; text-align: left; cursor: pointer; }
 .jsec-all:active { background: #EADFCB; }
+
+/* Force-update page in the app (AppGate, MIN_APP_VERSION): covers everything, navy, one coral button. */
+.app-update { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 2rem 1.5rem calc(2rem + env(safe-area-inset-bottom)); background: var(--pp-navy); color: var(--pp-cream); text-align: center; }
+.app-update h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; color: var(--pp-cream); }
+.app-update p { max-width: 30ch; font-size: 1rem; line-height: 1.5; color: rgba(244, 237, 224, 0.75); }
+.app-update-btn { margin-top: 0.75rem; padding: 0.95rem 1.6rem; border-radius: 12px; background: var(--pp-coral); color: var(--pp-navy); font-weight: 700; text-decoration: none; }

@@ -30,7 +30,7 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: "never",
     // Lets the site tell it's running in the app (navigator.userAgent includes this).
-    appendUserAgent: "PetesPostingsApp/1.0",
+    appendUserAgent: "PetesPostingsApp/1.0.1",
     scrollEnabled: true,
   },
 };

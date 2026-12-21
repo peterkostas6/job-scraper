@@ -7,9 +7,11 @@
 // iPhone (app/api/app/session). Answers are kept on the phone until then, in the same shape as
 // the website's alert settings.
 //
-// "login" is the Log in page: from the welcome screen, a phone that had an account before, or
-// Settings (from=settings) for someone on a hidden account, whose picks, saved roles and Pro
-// then move to the account they log in to (app/api/app/merge).
+// "login" is the Log in page: from the welcome screen, a phone that had an account before,
+// Settings (from=settings) for someone on a hidden account, or from=pro (AppGate) for a hidden
+// account that pays, which must save it to an account. The hidden account's picks, saved roles
+// and Pro then move to the account they log in to (app/api/app/merge). Pro bought during
+// onboarding always makes an account (no Skip).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClerk, useUser, useSignIn } from "@clerk/nextjs";
@@ -62,7 +64,8 @@ export default function OnboardingFlow() {
   const [pkg, setPkg] = useState(null); // Apple's Pro package (price in the local currency)
   const [trialDays, setTrialDays] = useState(0); // Apple's free trial, when this Apple ID can have it
   const [bought, setBought] = useState(false); // bought Pro during this onboarding
-  const [fromSettings, setFromSettings] = useState(false); // Settings > Log in or create account
+  const [fromSettings, setFromSettings] = useState(false); // Settings > Log in, or a Pro hidden account (below)
+  const [proNeedsAccount, setProNeedsAccount] = useState(false); // from=pro: paying, but no real account yet
   // Email sign-in: what they typed, the 6-digit code, and whether the code is for a sign-in or a new account.
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -86,7 +89,8 @@ export default function OnboardingFlow() {
       const params = new URL(window.location.href).searchParams;
       let fromUrl = params.get("step");
       if (fromUrl === "signin") fromUrl = "login"; // older links
-      setFromSettings(params.get("from") === "settings");
+      setFromSettings(params.get("from") === "settings" || params.get("from") === "pro");
+      setProNeedsAccount(params.get("from") === "pro");
       const s = STEPS.includes(fromUrl) ? fromUrl : saved?.step;
       if (STEPS.includes(s)) setStep(s);
     } catch {}
@@ -433,15 +437,19 @@ export default function OnboardingFlow() {
   if (step === "login") return (
     <main key={step} className="ob ob-navy">
       <div className="ob-top">
-        <button type="button" className="ob-back" aria-label="Back" onClick={() => { if (fromSettings) router.replace("/jobs"); else { setPending(null); go("welcome"); } }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-        </button>
+        {!proNeedsAccount && (
+          <button type="button" className="ob-back" aria-label="Back" onClick={() => { if (fromSettings) router.replace("/jobs"); else { setPending(null); go("welcome"); } }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+        )}
       </div>
       <div className="ob-auth-head">
         <Pete size={58} />
-        <h1 className="ob-h1">{fromSettings ? "Log in or create an account" : "Welcome back"}</h1>
+        <h1 className="ob-h1">{proNeedsAccount ? "Save your Pro to an account" : fromSettings ? "Log in or create an account" : "Welcome back"}</h1>
       </div>
-      <p className="ob-sub ob-auth-sub">{fromSettings
+      <p className="ob-sub ob-auth-sub">{proNeedsAccount
+        ? "Pro lives on your account, so it works on any phone and on petespostings.com. It takes a few seconds, and your picks and saved roles come with you."
+        : fromSettings
         ? "Your picks, saved roles and Pro move to the account, so they follow you to a new phone and petespostings.com."
         : "Log in with the account you use in the app or on petespostings.com. Your picks, saved roles and Pro come with you."}</p>
       {authBlock}
@@ -459,12 +467,15 @@ export default function OnboardingFlow() {
     <main key={step} className="ob ob-navy">
       <div className="ob-auth-head">
         <Pete size={58} mood="happy" />
-        <h1 className="ob-h1">{bought ? "You’re Pro! Save it to an account" : "Save your picks"}</h1>
+        <h1 className="ob-h1">{bought ? "You’re Pro! Create your account" : "Save your picks"}</h1>
       </div>
-      <p className="ob-sub ob-auth-sub">Make a free account so nothing is lost if you change phones. Your picks, saved roles{bought ? " and Pro" : ""} work on petespostings.com too.</p>
+      <p className="ob-sub ob-auth-sub">{bought
+        ? "Pro lives on your account, so it works on a new phone and on petespostings.com."
+        : "Make a free account so nothing is lost if you change phones. Your picks and saved roles work on petespostings.com too."}</p>
       {authBlock}
       {note && <p className="ob-note" role="status">{note}</p>}
-      {!pending && <button type="button" className="ob-link ob-auth-skip" disabled={busy} onClick={skipAccount}>{busy ? "One moment…" : "Skip for now"}</button>}
+      {/* Pro always gets a real account; only free users can skip. */}
+      {!pending && !bought && <button type="button" className="ob-link ob-auth-skip" disabled={busy} onClick={skipAccount}>{busy ? "One moment…" : "Skip for now"}</button>}
     </main>
   );
 

@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
+import { isAppOnly } from "@/lib/app-user";
 import { isApp, isAppPro, appSetsTabs, APP_OPEN_PATHS, APP_WEB_ONLY_PATHS, needsAppUpdate, APP_STORE_URL } from "@/lib/app-access";
 import { onPushTap, nativeTabs, requestReview, clearIconBadge } from "@/lib/native";
 import AppTour from "./AppTour";
@@ -156,6 +157,9 @@ export default function AppGate() {
     let hadAccount = false;
     try { hadAccount = localStorage.getItem("pp_had_account") === "1"; } catch {}
     if (!user) window.location.replace(hadAccount ? "/onboarding?step=login" : "/onboarding");
+    // Pro always has a real account (Pete): someone paying on a hidden app-only account (they
+    // subscribed before accounts were asked for, or restored a purchase) saves it to one first.
+    else if (isAppOnly(user) && user.publicMetadata?.subscribed === true) window.location.replace("/onboarding?step=login&from=pro");
     else if (APP_WEB_ONLY_PATHS.includes(pathname)) window.location.replace("/jobs");
   }, [isLoaded, user, pathname]);
 

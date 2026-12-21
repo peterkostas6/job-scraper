@@ -6375,7 +6375,7 @@ footer a, .footer a { color: var(--pp-cream); }
 @media (max-width: 900px) {
   .alx-wrap { position: fixed; inset: 0; z-index: 1000; margin: 0; }
   .alx-shade { display: block; position: absolute; inset: 0; width: 100%; border: none; background: rgba(16, 24, 40, 0.5); cursor: pointer; }
-  .alx { position: absolute; left: 0; right: 0; bottom: 0; max-height: 90vh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 1.1rem 1rem 0; animation: mfs-up 260ms var(--ease-out); }
+  .alx { position: absolute; left: 0; right: 0; bottom: 0; max-height: 90vh; max-height: 90dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; border-radius: 20px 20px 0 0; padding: 1.1rem 1rem 0; animation: mfs-up 260ms var(--ease-out); }
   .alx-foot { position: sticky; bottom: 0; margin: 1rem -1rem 0; padding: 0.8rem 1rem calc(0.8rem + env(safe-area-inset-bottom, 0px)); background: var(--pp-cream); justify-content: space-between; }
   .alx-input { max-width: none; }
 }

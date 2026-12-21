@@ -1,4 +1,4 @@
-// Premium bought in the iPhone app (Apple in-app purchase, through RevenueCat). RevenueCat is the
+// Pro bought in the iPhone app (Apple in-app purchase, through RevenueCat). RevenueCat is the
 // source of truth: we ask it whether this account's "premium" entitlement is active and copy the
 // answer onto the same Clerk flag Stripe uses (publicMetadata.subscribed), so the website, the
 // app and the alert crons treat both kinds of subscriber the same.
@@ -32,11 +32,12 @@ async function appStoreActive(userId) {
 export async function syncAppStoreAccess(userId) {
   const clerk = await clerkClient();
   const user = await clerk.users.getUser(userId);
-  // App-only members were created from the phone's RevenueCat id (their externalId); check it too
-  // in case RevenueCat never got told the purchase belongs to this account.
-  const active = (await appStoreActive(userId)) || Boolean(user.externalId && user.publicMetadata?.appOnly && (await appStoreActive(user.externalId)));
+  // App-only members were created from the phone's RevenueCat id (their externalId), and an
+  // account they later log in to takes that id over (app/api/app/merge); check it too in case
+  // RevenueCat never got told the purchase belongs to this account.
+  const active = (await appStoreActive(userId)) || Boolean(user.externalId && !user.externalId.startsWith("user_") && (await appStoreActive(user.externalId)));
   const meta = user.publicMetadata || {};
-  // A website (Stripe) subscription keeps them Premium even when the App Store one lapses.
+  // A website (Stripe) subscription keeps them Pro even when the App Store one lapses.
   const subscribed = active || Boolean(meta.stripeSubscriptionId && meta.subscribed && !meta.appStoreActive);
   if (meta.appStoreActive !== active || meta.subscribed !== subscribed) {
     await clerk.users.updateUserMetadata(userId, { publicMetadata: { appStoreActive: active, subscribed } });

@@ -22,30 +22,31 @@ export default function TermsPage() {
 
       <section style={{ marginBottom: 36 }}>
         <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>2. Description of Service</h2>
-        <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7 }}>Pete's Postings aggregates publicly available job listings from financial institutions and displays them in a single interface. Browsing current listings is free. A free account adds text and email job alerts; links in those alerts open for free for 3 days after your first alert. A paid Premium subscription keeps alert links opening and adds the recent postings feed and company requests. Links to job postings pass through petespostings.com before sending you to the employer's site.</p>
-        <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7, marginTop: 12 }}>The Pete&rsquo;s Postings iPhone app requires a Premium subscription, bought in the app through Apple or on this website. Your use of the app is also subject to Apple&rsquo;s <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" style={{ color: "#2563eb" }}>Licensed Application End User License Agreement</a>.</p>
+        <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7 }}>Pete's Postings aggregates publicly available job listings from financial institutions and displays them in a single interface. Browsing current listings is free. A free account adds text and email job alerts; links in those alerts open for free for 3 days after your first alert. A paid Pro subscription keeps alert links opening and adds the recent postings feed and company requests. Links to job postings pass through petespostings.com before sending you to the employer's site.</p>
+        <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7, marginTop: 12 }}>The Pete&rsquo;s Postings iPhone app is free to use. A Pro subscription, bought in the app through Apple or on this website, adds roles from the last 48 hours and a notification the moment new ones post; free users get one summary notification a day. Your use of the app is also subject to Apple&rsquo;s <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" style={{ color: "#2563eb" }}>Licensed Application End User License Agreement</a>.</p>
       </section>
 
       <section style={{ marginBottom: 36 }}>
         <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>3. Subscriptions & Billing</h2>
-        <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7, marginBottom: 12 }}>Premium is available at the price shown on our <a href="/pricing" style={{ color: "#2563eb" }}>pricing page</a> when you subscribe. Payments on this website are processed by Stripe; subscriptions bought in the iPhone app are processed by Apple (see below).</p>
+        <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7, marginBottom: 12 }}>Pro is available at the price shown on our <a href="/pricing" style={{ color: "#2563eb" }}>pricing page</a> when you subscribe. Payments on this website are processed by Stripe; subscriptions bought in the iPhone app are processed by Apple (see below).</p>
         <ul style={{ fontSize: 15, color: "#334155", lineHeight: 2, paddingLeft: 20, marginBottom: 12 }}>
           <li><strong>Billing:</strong> your card is charged the plan&rsquo;s price when you subscribe, then again at the start of each billing period (every week, month or year, depending on your plan).</li>
-          <li><strong>Free alert period:</strong> alerts are free. For 3 days after your first alert, their links open without a subscription; after that, opening them requires Premium. No payment method is needed for the free period, and Premium is charged when you subscribe, then every month until you cancel.</li>
+          <li><strong>Free alert period:</strong> alerts are free. For 3 days after your first alert, their links open without a subscription; after that, opening them requires Pro. No payment method is needed for the free period, and Pro is charged when you subscribe, then every month until you cancel.</li>
           <li><strong>Automatic renewal:</strong> subscriptions renew automatically at the end of each billing period until you cancel.</li>
-          <li><strong>How to cancel:</strong> open the menu under your profile picture and choose <strong>Manage subscription</strong>, or use <strong>Manage subscription</strong> in the Premium section of the sidebar. You can also email <a href="mailto:pete@petespostings.com" style={{ color: "#2563eb" }}>pete@petespostings.com</a>. Cancelling stops future charges; you keep Premium until the end of the period you already paid for.</li>
+          <li><strong>How to cancel:</strong> open the menu under your profile picture and choose <strong>Manage subscription</strong>, or use <strong>Manage subscription</strong> in the Pro section of the sidebar. You can also email <a href="mailto:pete@petespostings.com" style={{ color: "#2563eb" }}>pete@petespostings.com</a>. Cancelling stops future charges; you keep Pro until the end of the period you already paid for.</li>
           <li><strong>Refunds:</strong> handled case by case. Contact <a href="mailto:pete@petespostings.com" style={{ color: "#2563eb" }}>pete@petespostings.com</a>.</li>
           <li><strong>Price changes:</strong> we will tell you before a price change affects your subscription, and you can cancel before it takes effect.</li>
         </ul>
         <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7, marginBottom: 12 }}><strong>Subscriptions bought in the iPhone app</strong> are sold and billed by Apple:</p>
         <ul style={{ fontSize: 15, color: "#334155", lineHeight: 2, paddingLeft: 20, marginBottom: 12 }}>
-          <li>Premium is a monthly subscription at the price shown in the app before you buy. Payment is charged to your Apple ID when you confirm the purchase.</li>
+          <li>Pro is a monthly subscription at the price shown in the app before you buy. Payment is charged to your Apple ID when you confirm the purchase.</li>
+          <li>If a free trial is offered, the app says how long it lasts before you start it. You aren&rsquo;t charged during the trial; it turns into a paid subscription when it ends unless you cancel at least 24 hours before. A trial is offered once per Apple ID.</li>
           <li>It renews automatically each month unless you cancel at least 24 hours before the end of the current period; your Apple ID is charged for the renewal within 24 hours before the period ends.</li>
-          <li>Manage or cancel it in your iPhone&rsquo;s Settings (tap your name, then Subscriptions), or with <strong>Manage subscription</strong> in the app&rsquo;s account menu. Cancelling stops future charges; you keep Premium until the end of the period you paid for.</li>
+          <li>Manage or cancel it in your iPhone&rsquo;s Settings (tap your name, then Subscriptions), or with <strong>Manage subscription</strong> in the app&rsquo;s account menu. Cancelling stops future charges; you keep Pro until the end of the period you paid for.</li>
           <li>Refunds for App Store purchases are handled by Apple at <a href="https://reportaproblem.apple.com" style={{ color: "#2563eb" }}>reportaproblem.apple.com</a>.</li>
           <li>Deleting your Pete&rsquo;s Postings account does not cancel an App Store subscription; cancel it in your iPhone&rsquo;s Settings.</li>
         </ul>
-        <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7 }}>Students at partner schools may receive Premium access at no charge; that access can end if the partnership ends.</p>
+        <p style={{ fontSize: 15, color: "#334155", lineHeight: 1.7 }}>Students at partner schools may receive Pro access at no charge; that access can end if the partnership ends.</p>
       </section>
 
       <section style={{ marginBottom: 36 }}>

@@ -18,7 +18,7 @@ const formatPhone = (raw) => {
 };
 
 export default function AlertsPanel({
-  prefs, saved, loading, email, trialOver,
+  prefs, saved, loading, email, trialOver, appPro, onUpgrade,
   pickBanks, onPickBanks, onChange, onToggleArea, onToggleBank,
   editingPhone, onEditPhone, onSave, saving, dirty, blocker, onClose,
 }) {
@@ -35,7 +35,7 @@ export default function AlertsPanel({
   const showBanks = pickBanks || (prefs?.banks || []).length > 0;
   const savedPhone = saved?.smsEnabled && saved?.phoneNumber && !editingPhone;
   const status = on
-    ? [saved.pushEnabled && "Notifying you on your iPhone", saved.smsEnabled && `Texting ${formatPhone(saved.phoneNumber)}`, saved.enabled && `emailing ${email || "you"}`].filter(Boolean).join(" and ")
+    ? [saved.pushEnabled && (inApp && !appPro ? "Sending you a daily summary" : "Notifying you on your iPhone"), saved.smsEnabled && `Texting ${formatPhone(saved.phoneNumber)}`, saved.enabled && `emailing ${email || "you"}`].filter(Boolean).join(" and ")
     : "Off. Pick what you want below, then save.";
 
   return (
@@ -52,7 +52,7 @@ export default function AlertsPanel({
           </button>
         </header>
         {trialOver && (
-          <p className="alx-note">Alerts still arrive, and opening them takes Premium. <Link href="/pricing">Get Premium</Link></p>
+          <p className="alx-note">Alerts still arrive, and opening them takes Pro. <Link href="/pricing">Get Pro</Link></p>
         )}
 
         {loading || !prefs ? (
@@ -116,14 +116,16 @@ export default function AlertsPanel({
               <section className="alx-col" aria-label="How we reach you">
                 <h3 className="alx-h">How we reach you</h3>
 
+                {/* App: Pro gets a push for every matching role; free gets one daily summary (same
+                    switch: it lets this iPhone receive pushes) and the instant ones stay locked. */}
                 {inApp && (
                   <div className="alx-channel">
                     <div className="alx-channel-row">
                       <div>
-                        <p className="alx-channel-name">Push notifications</p>
-                        <p className="alx-channel-sub">{pushAsk || "On this iPhone, the second a matching role posts."}</p>
+                        <p className="alx-channel-name">{appPro ? "Instant alerts" : "Daily summary"}</p>
+                        <p className="alx-channel-sub">{pushAsk || (appPro ? "On this iPhone, the second a matching role posts." : "Once a day: how many new roles matched you.")}</p>
                       </div>
-                      <button className={`alx-switch${prefs.pushEnabled ? " is-on" : ""}`} role="switch" aria-checked={Boolean(prefs.pushEnabled)} aria-label="Push notifications"
+                      <button className={`alx-switch${prefs.pushEnabled ? " is-on" : ""}`} role="switch" aria-checked={Boolean(prefs.pushEnabled)} aria-label={appPro ? "Instant alerts" : "Daily summary"}
                         onClick={async () => {
                           if (prefs.pushEnabled) { onChange({ pushEnabled: false }); return; }
                           // Registers this phone (asking iOS for permission the first time).
@@ -133,7 +135,16 @@ export default function AlertsPanel({
                           if (ok) onChange({ pushEnabled: true });
                         }}><span /></button>
                     </div>
-                    {saved?.pushEnabled && (
+                    {!appPro && (
+                      <button className="alx-channel-row alx-locked" onClick={onUpgrade}>
+                        <span>
+                          <span className="alx-channel-name">Instant alerts <span className="alx-pro">Pro</span></span>
+                          <span className="alx-channel-sub">A push the second a role at your firms goes live.</span>
+                        </span>
+                        <span className={`alx-switch`} aria-hidden="true"><span /></span>
+                      </button>
+                    )}
+                    {saved?.pushEnabled && appPro && (
                       <button className="alx-link" onClick={async () => {
                         setPushAsk("Sending…");
                         const res = await fetch("/api/app/test-push", { method: "POST" }).catch(() => null);

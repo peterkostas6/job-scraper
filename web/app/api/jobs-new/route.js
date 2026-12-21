@@ -18,7 +18,7 @@ export async function GET() {
     if (userId) {
       const client = await clerkClient();
       const user = await client.users.getUser(userId);
-      // Premium, or inside the 3 free days after sign-up (lib/alert-trial-days.js).
+      // Pro, or inside the 3 free days after sign-up (lib/alert-trial-days.js).
       isSubscribed = user.publicMetadata?.subscribed === true || !trialFor(user.createdAt).over;
     }
 

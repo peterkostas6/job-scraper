@@ -174,7 +174,7 @@ export default function PricingPage() {
   const [checkoutLoading, setCheckoutLoading] = useState(null);
   const [plan, setPlan] = useState("premium");
   const isSubscribed = user?.publicMetadata?.subscribed === true;
-  // Every account has Premium for its first 3 days (lib/alert-trial-days.js).
+  // Every account has Pro for its first 3 days (lib/alert-trial-days.js).
   const trial = user && !isSubscribed ? trialFor(user.createdAt) : null;
   const inTrial = Boolean(trial && !trial.over);
   const trialDaysLeft = inTrial ? Math.max(1, Math.ceil((trial.endsAt - Date.now()) / 86400000)) : 0;
@@ -227,7 +227,7 @@ export default function PricingPage() {
               {user?.publicMetadata?.subscribed === true || (user && !trialFor(user.createdAt).over) ? (
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
               ) : (
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-label="Premium"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-label="Pro"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
               )}
               Recent Postings
             </Link>
@@ -272,7 +272,7 @@ export default function PricingPage() {
 
       <div className="pp">
         {/* Paywall card (video layout): full-bleed art fading into the card, headline, two plan rows
-            with Premium highlighted, one ink button, plain-text "Maybe later". */}
+            with Pro highlighted, one ink button, plain-text "Maybe later". */}
         <section className="pw">
           <button
             type="button"
@@ -303,7 +303,7 @@ export default function PricingPage() {
           </div>
 
           <div className="pw-body">
-            <h1 className="pw-title">{alertLocked ? "To open alerts, you need Premium." : "Your application, first in the stack."}</h1>
+            <h1 className="pw-title">{alertLocked ? "To open alerts, you need Pro." : "Your application, first in the stack."}</h1>
             <ul className="pw-gets">
               <li>Instant texts from {FIRM_LABEL} firms</li>
               <li>Every role from the last 48 hours</li>
@@ -314,8 +314,8 @@ export default function PricingPage() {
               <button type="button" role="radio" aria-checked={plan === "premium"} className={`pw-plan${plan === "premium" ? " on" : ""}`} onClick={() => setPlan("premium")}>
                 {inTrial && <span className="pw-badge">{trialDaysLeft} free {trialDaysLeft === 1 ? "day" : "days"} left</span>}
                 <span className="pw-plan-left">
-                  <strong>Premium</strong>
-                  <span>{isSubscribed ? "You have Premium" : "Everything above"}</span>
+                  <strong>Pro</strong>
+                  <span>{isSubscribed ? "You have Pro" : "Everything above"}</span>
                 </span>
                 <span className="pw-plan-price">${PLANS.monthly.price}/mo</span>
               </button>
@@ -323,7 +323,7 @@ export default function PricingPage() {
                 <button type="button" role="radio" aria-checked={plan === "club"} className={`pw-plan${plan === "club" ? " on" : ""}`} onClick={() => setPlan("club")}>
                   <span className="pw-plan-left">
                     <strong>Finance club</strong>
-                    <span>Premium for every member</span>
+                    <span>Pro for every member</span>
                   </span>
                   <span className="pw-plan-price">$50/mo</span>
                 </button>
@@ -342,18 +342,18 @@ export default function PricingPage() {
               canManageSubscription(user) ? <button className="pw-cta" onClick={openBillingPortal}>Manage subscription</button> : null
             ) : isSignedIn ? (
               <button className="pw-cta" onClick={() => handleSubscribe()} disabled={checkoutLoading !== null}>
-                {checkoutLoading ? "Redirecting…" : "Get Premium"}
+                {checkoutLoading ? "Redirecting…" : "Get Pro"}
               </button>
             ) : alertLocked ? (
               // They already have an account (the alert came to them): sign in, then straight to checkout.
               <SignInButton mode="modal" forceRedirectUrl="/pricing?checkout=monthly" signUpForceRedirectUrl="/pricing?checkout=monthly">
-                <button className="pw-cta" onClick={() => capture("pro_clicked", { billing: "monthly", signed_in: false, from: "alert_link" })}>Get Premium</button>
+                <button className="pw-cta" onClick={() => capture("pro_clicked", { billing: "monthly", signed_in: false, from: "alert_link" })}>Get Pro</button>
               </SignInButton>
             ) : (
               // Signed out: straight to Stripe. Checkout works without an account (Stripe takes the
               // email; the account is made after payment and /welcome signs them in).
               <button className="pw-cta" onClick={() => { capture("pro_clicked", { billing: "monthly", signed_in: false }); handleSubscribe(); }} disabled={checkoutLoading !== null}>
-                {checkoutLoading ? "Redirecting…" : "Get Premium"}
+                {checkoutLoading ? "Redirecting…" : "Get Pro"}
               </button>
             )}
             {!isSubscribed && <Link href="/jobs" className="pw-later">Maybe later</Link>}
@@ -364,11 +364,11 @@ export default function PricingPage() {
         <section className="ss-faq pp-faq">
           <h2 className="ss-h2">Questions</h2>
           {[
-            ["How much is Premium?", "$4.99 a month. Alerts are free for your first 3 days; after that, Premium lets you open every alert and see the 48-hour recent postings feed. It renews monthly until you cancel."],
+            ["How much is Pro?", "$4.99 a month. Alerts are free for your first 3 days; after that, Pro lets you open every alert and see the 48-hour recent postings feed. It renews monthly until you cancel."],
             ["Can I cancel anytime?", "Yes. Cancel from your account settings at any time. You keep access until the end of your billing period."],
-            ["How do text alerts work?", "Add a phone number in your alert settings. When a new posting matches your preferences, you get a text with the role, the bank and a direct link to apply. Alerts are free for everyone with an account. For your first 3 days you can open every one; after that, opening them takes Premium."],
+            ["How do text alerts work?", "Add a phone number in your alert settings. When a new posting matches your preferences, you get a text with the role, the bank and a direct link to apply. Alerts are free for everyone with an account. For your first 3 days you can open every one; after that, opening them takes Pro."],
             ["What does the recent postings feed include?", `Every role posted in the last 48 hours across all ${FIRM_LABEL} firms, updated around the clock.`],
-            ["How do club memberships work?", "The club pays $50 a month. Members verify with their school email and get Premium automatically, so nobody manages individual subscriptions."],
+            ["How do club memberships work?", "The club pays $50 a month. Members verify with their school email and get Pro automatically, so nobody manages individual subscriptions."],
           ].map(([q, a]) => (
             <details key={q} onToggle={(e) => { if (e.currentTarget.open) capture("faq_opened", { question: q, page: "pricing" }); }}>
               <summary>{q}</summary>

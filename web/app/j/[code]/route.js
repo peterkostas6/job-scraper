@@ -1,6 +1,6 @@
 // GET /j/<code> — short link from an alert text or email. Counts the click, then sends the
 // visitor on to the job posting on the bank's site. Alerts are free, but once an account's
-// 3 free days from sign-up are up (lib/alert-trial-days.js) its alert links open the Premium page instead,
+// 3 free days from sign-up are up (lib/alert-trial-days.js) its alert links open the Pro page instead,
 // until it pays.
 import { sql } from "@vercel/postgres";
 import { clerkClient } from "@clerk/nextjs/server";

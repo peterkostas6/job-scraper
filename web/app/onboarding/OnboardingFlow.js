@@ -1,14 +1,19 @@
 "use client";
 
-// The iPhone app's first launch, one screen at a time (Duolingo style): Pete says hi, what
-// changes for you, three questions (firms, level, location), how many live roles match, then
-// the hard paywall and turning on alerts. There's no account to make: paying (or restoring a
-// purchase) signs them in to an app-only account tied to the purchase (app/api/app/session).
-// Answers are kept on the phone until then, in the same shape as the website's alert settings.
+// The iPhone app's first launch, one screen at a time (Duolingo style): Pete says hi, four
+// questions (role type, level, location, firms), how many live roles match, why timing matters,
+// then the paywall (Pro, or carry on free), an optional account (Apple or an emailed code) and
+// notifications. Skipping the account signs them in to a hidden app-only account tied to this
+// iPhone (app/api/app/session). Answers are kept on the phone until then, in the same shape as
+// the website's alert settings.
+//
+// "login" is the Log in page: from the welcome screen, a phone that had an account before, or
+// Settings (from=settings) for someone on a hidden account, whose picks, saved roles and Pro
+// then move to the account they log in to (app/api/app/merge).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClerk, useUser, useSignIn } from "@clerk/nextjs";
-import { purchasesReady, getPremiumPackage, buyPremium, restorePremium, linkPurchaseToAccount, purchasesAppUserId, enablePush } from "@/lib/native";
+import { purchasesReady, getPremiumPackage, buyPremium, restorePremium, linkPurchaseToAccount, purchasesAppUserId, enablePush, freeTrialDays, appleSignInReady, appleIdentityToken } from "@/lib/native";
 import BankLogo from "@/lib/bank-logo";
 import { decodeEntities } from "@/lib/text";
 import { capture } from "@/lib/analytics";
@@ -16,19 +21,19 @@ import { matchesAlertPrefs, AREAS, ALL_CITIES, splitCities, joinCities } from "@
 import { LEVELS } from "@/lib/levels";
 import { FIRM_LABEL, ALL_FIRMS } from "@/lib/firms";
 import { PLANS } from "@/lib/plans";
-import { hasAppAccess, isTestHost, unlockForTesting } from "@/lib/app-access";
+import { isAppPro, isTestHost, unlockForTesting } from "@/lib/app-access";
+import { isAppOnly } from "@/lib/app-user";
 import FirmPicker from "@/app/FirmPicker";
 import Pete from "./Pete";
 import { TOUR_KEY, TOUR_SEEN_KEY } from "@/app/AppTour";
 
 const STORAGE_KEY = "pp-onboarding-v1";
-// "signin" is where a phone that has been signed in before lands (a lapsed session, or a
-// website member who signed out): restore the subscription, or sign in for website members.
-const STEPS = ["signin", "welcome", "area", "level", "location", "firms", "match", "timing", "paywall", "notify"];
+const MERGE_KEY = "pp_merge_code"; // hidden account -> real one: the code that moves its things over
+const STEPS = ["login", "welcome", "area", "level", "location", "firms", "match", "timing", "paywall", "account", "notify"];
 const TEST_MEMBER_KEY = "pp_test_member"; // dev "Skip payment": this phone's stand-in purchase id
 const PROGRESS = { area: 20, level: 40, location: 60, firms: 80, match: 100 };
 // Every setup screen (and the paywall) has a back arrow so answers can be changed.
-const BACK = { area: "welcome", level: "area", location: "level", firms: "location", match: "firms", timing: "match", paywall: "timing" };
+const BACK = { area: "welcome", level: "area", location: "level", firms: "location", match: "firms", timing: "match" };
 // answers.city holds the picked cities as one string ("Chicago; New York"), the shape alert
 // settings save; blank means anywhere.
 const WELCOME = "Hi! I\u2019m Pete, your agent who checks career pages for you. I\u2019ll notify you the second jobs go live!";
@@ -42,6 +47,8 @@ const ago = (t) => {
   const m = Math.max(1, Math.round((Date.now() - t) / 60000));
   return m < 60 ? `${m}m ago` : m < 24 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
 };
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const clerkMessage = (err, fallback) => err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || fallback;
 const Check = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" /><path d="M7 12.5l3.2 3L17 9" stroke="var(--ob-check-ink, #fff)" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
@@ -52,7 +59,14 @@ export default function OnboardingFlow() {
   const router = useRouter();
   const { signIn: clerkSignIn, setActive } = useSignIn();
   const [step, setStep] = useState("welcome");
-  const [pkg, setPkg] = useState(null); // Apple's Premium package (price in the local currency)
+  const [pkg, setPkg] = useState(null); // Apple's Pro package (price in the local currency)
+  const [trialDays, setTrialDays] = useState(0); // Apple's free trial, when this Apple ID can have it
+  const [bought, setBought] = useState(false); // bought Pro during this onboarding
+  const [fromSettings, setFromSettings] = useState(false); // Settings > Log in or create account
+  // Email sign-in: what they typed, the 6-digit code, and whether the code is for a sign-in or a new account.
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [pending, setPending] = useState(null); // null | "signin" | "signup"
   // "What level?" starts with only Internship picked (Pete); people tap to add more.
   const [answers, setAnswers] = useState({ banks: [], levels: ["intern"], city: "", areas: [] });
   const [restored, setRestored] = useState(false);
@@ -68,7 +82,11 @@ export default function OnboardingFlow() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       if (saved?.answers) setAnswers({ areas: [], ...saved.answers });
-      const fromUrl = new URL(window.location.href).searchParams.get("step");
+      if (saved?.bought) setBought(true);
+      const params = new URL(window.location.href).searchParams;
+      let fromUrl = params.get("step");
+      if (fromUrl === "signin") fromUrl = "login"; // older links
+      setFromSettings(params.get("from") === "settings");
       const s = STEPS.includes(fromUrl) ? fromUrl : saved?.step;
       if (STEPS.includes(s)) setStep(s);
     } catch {}
@@ -76,12 +94,13 @@ export default function OnboardingFlow() {
   }, []);
   useEffect(() => {
     if (!restored) return;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers })); } catch {}
+    // Not the Log in page: it isn't a place to come back to.
+    if (step !== "login") { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers, bought })); } catch {} }
     capture("app_onboarding_step", { step });
-  }, [restored, step, answers]);
+  }, [restored, step, answers, bought]);
 
   useEffect(() => {
-    if (purchasesReady()) getPremiumPackage().then(setPkg).catch(() => {});
+    if (purchasesReady()) getPremiumPackage().then(async (p) => { setPkg(p); setTrialDays(await freeTrialDays(p)); }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -97,7 +116,9 @@ export default function OnboardingFlow() {
     return jobs.filter((j) => matchesAlertPrefs(j, prefs)).sort((a, b) => postedAt(b) - postedAt(a));
   }, [jobs, answers]);
 
-  const paid = isLoaded && hasAppAccess(user);
+  const paid = isLoaded && isAppPro(user);
+  // Signed in to a real account (not the hidden one a phone gets when they skip signing up).
+  const realAccount = isLoaded && isSignedIn && !isAppOnly(user);
 
   // Pete types his hello out letter by letter (all at once for people who turn off motion).
   const showWelcome = restored && isLoaded && step === "welcome";
@@ -123,12 +144,12 @@ export default function OnboardingFlow() {
     return () => { gone = true; clearTimeout(wait); clearInterval(id); };
   }, [showWelcome]);
 
-  // Back from the sign-in box: a paying account goes straight in; otherwise carry on.
+  // Already signed in on the welcome or Log in screen: straight to their jobs (except someone on a
+  // hidden account who came from Settings to log in). On the paywall, a Pro account goes in too.
   useEffect(() => {
-    if (!restored || !isLoaded || !isSignedIn) return;
-    if (step === "welcome" || step === "paywall") { if (paid) finish(); return; }
-    // Signed back in: a paying account goes to its jobs; one that isn't paying sees the paywall.
-    if (step === "signin") { if (paid) finish(); else go("paywall"); return; }
+    if (!restored || !isLoaded || !isSignedIn || busy) return;
+    if ((step === "welcome" || step === "login") && !(fromSettings && isAppOnly(user))) finish();
+    else if (step === "paywall" && paid) finish();
   }, [restored, isLoaded, isSignedIn, step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = (s) => {
@@ -142,17 +163,110 @@ export default function OnboardingFlow() {
   const toggleCity = (c) => { const now = splitCities(answers.city); set({ city: joinCities(now.includes(c) ? now.filter((x) => x !== c) : [...now, c]) }); };
   const toggleArea = (k) => set({ areas: answers.areas.includes(k) ? answers.areas.filter((x) => x !== k) : [...answers.areas, k] });
 
-  function signIn() {
-    capture("app_onboarding_signin_opened", { from: step });
-    const back = `/onboarding?step=${step === "welcome" || step === "signin" ? step : "paywall"}`;
-    clerk.openSignIn({ forceRedirectUrl: back, signUpForceRedirectUrl: back });
-  }
-
   // A purchase made on this phone is recorded on the account once there is one.
   async function attachPurchase() {
-    if (!purchasesReady() || !user?.id) return;
-    await linkPurchaseToAccount(user.id);
-    await user.reload().catch(() => {});
+    const u = clerk.user || user;
+    if (!purchasesReady() || !u?.id) return;
+    await linkPurchaseToAccount(u.id);
+    await u.reload().catch(() => {});
+  }
+
+  // ---- Accounts: Sign in with Apple, or a 6-digit code by email (no passwords) ----
+  // Someone on a hidden account (they skipped signing up) gets a code that moves their picks,
+  // saved roles and Pro to the account they're about to use, then is signed out of the hidden one.
+  async function leaveHiddenAccount() {
+    if (!clerk.user || !isAppOnly(clerk.user)) return;
+    const res = await fetch("/api/app/merge-code", { method: "POST" }).catch(() => null);
+    const data = await res?.json().catch(() => ({}));
+    if (!res?.ok || !data?.code) throw new Error("Couldn’t get your account ready. Try again.");
+    try { localStorage.setItem(MERGE_KEY, data.code); } catch {}
+    await clerk.signOut({ redirectUrl: `${window.location.pathname}${window.location.search}` });
+  }
+
+  // Signed in (created: a brand-new account). Brings over a hidden account's things, attaches any
+  // purchase on this phone, then: the account screen saves their answers and asks about
+  // notifications; the Log in page goes to their jobs.
+  async function afterAuth(created, method) {
+    capture(created ? "app_account_created" : "app_logged_in", { method, step, from_settings: fromSettings });
+    let merge = null;
+    try { merge = localStorage.getItem(MERGE_KEY); } catch {}
+    if (merge) {
+      await fetch("/api/app/merge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: merge }) }).catch(() => {});
+      try { localStorage.removeItem(MERGE_KEY); } catch {}
+    }
+    await attachPurchase().catch(() => {});
+    await clerk.user?.reload().catch(() => {});
+    if (step === "account") { go("notify"); await savePrefs(); } else finish();
+  }
+
+  async function appleSignIn() {
+    const token = await appleIdentityToken();
+    if (!token) return;
+    setBusy(true); setNote("");
+    try {
+      await leaveHiddenAccount();
+      const c = clerk.client;
+      let session = null, created = false;
+      const attempt = await c.signIn.create({ strategy: "oauth_token_apple", token });
+      if (attempt.status === "complete") session = attempt.createdSessionId;
+      else if (attempt.firstFactorVerification?.status === "transferable") {
+        // A new Apple ID: becomes a new account.
+        const made = await c.signUp.create({ transfer: true, unsafeMetadata: { signedUpInApp: true } });
+        session = made.createdSessionId; created = true;
+      }
+      if (!session) throw new Error("not complete");
+      await clerk.setActive({ session });
+      await afterAuth(created, "apple");
+    } catch (err) {
+      capture("app_apple_signin_failed", { reason: clerkMessage(err, err?.message || "unknown") });
+      setNote(`Couldn’t sign in with Apple. ${clerkMessage(err, "")} Try email instead.`.replace(/\s+/g, " "));
+    }
+    setBusy(false);
+  }
+
+  // Email: an existing account gets a sign-in code; a new address gets a sign-up code.
+  async function sendCode() {
+    const address = email.trim();
+    if (!EMAIL.test(address)) { setNote("Enter your email address."); return; }
+    setBusy(true); setNote("");
+    try {
+      await leaveHiddenAccount();
+      const c = clerk.client;
+      try {
+        const si = await c.signIn.create({ identifier: address });
+        const factor = si.supportedFirstFactors?.find((f) => f.strategy === "email_code");
+        if (!factor) throw new Error("This account signs in another way. Try Sign in with Apple.");
+        await si.prepareFirstFactor({ strategy: "email_code", emailAddressId: factor.emailAddressId });
+        setPending("signin");
+      } catch (err) {
+        if (err?.errors?.[0]?.code !== "form_identifier_not_found") throw err;
+        const su = await c.signUp.create({ emailAddress: address, unsafeMetadata: { signedUpInApp: true } });
+        await su.prepareEmailAddressVerification({ strategy: "email_code" });
+        setPending("signup");
+      }
+      setCode("");
+      capture("app_email_code_sent", { step });
+    } catch (err) {
+      setNote(clerkMessage(err, err?.message || "Couldn’t send a code. Try again."));
+    }
+    setBusy(false);
+  }
+
+  async function checkCode() {
+    if (!/^\d{6}$/.test(code.trim())) { setNote("Enter the 6-digit code from your email."); return; }
+    setBusy(true); setNote("");
+    try {
+      const c = clerk.client;
+      const res = pending === "signin"
+        ? await c.signIn.attemptFirstFactor({ strategy: "email_code", code: code.trim() })
+        : await c.signUp.attemptEmailAddressVerification({ code: code.trim() });
+      if (res.status !== "complete" || !res.createdSessionId) throw new Error("That didn’t finish signing you in. Try again.");
+      await clerk.setActive({ session: res.createdSessionId });
+      await afterAuth(pending === "signup", "email");
+    } catch (err) {
+      setNote(clerkMessage(err, err?.message || "That code didn’t work. Try again."));
+    }
+    setBusy(false);
   }
 
   // The onboarding answers become their alert preferences (alerts stay off until notifications
@@ -165,9 +279,10 @@ export default function OnboardingFlow() {
     }).catch(() => {});
   }
 
-  // Paid or restored, with no account: the server checks the purchase and hands back a one-time
-  // sign-in token for the app-only account tied to it (made now if it's new). fromSurvey: they
-  // just answered the questions, so those become their preferences even on an older account.
+  // No account (they skipped signing up, or restored a purchase): the server hands back a one-time
+  // sign-in token for the hidden account tied to this iPhone's purchase id, made now if it's new.
+  // It's Pro when RevenueCat has an active purchase for it, free otherwise. fromSurvey: they just
+  // answered the questions, so those become their preferences even on an older account.
   async function enterApp({ test = false, fromSurvey = true } = {}) {
     let rcId = null;
     if (test) {
@@ -175,7 +290,7 @@ export default function OnboardingFlow() {
       if (!rcId) { rcId = `test:${crypto.randomUUID()}`; try { localStorage.setItem(TEST_MEMBER_KEY, rcId); } catch {} }
     } else rcId = await purchasesAppUserId();
     if (!rcId) throw new Error("no purchase id");
-    const res = await fetch("/api/app/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rcId, test }) }).catch(() => null);
+    const res = await fetch("/api/app/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rcId, test, free: true }) }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     if (!res?.ok || !data?.token) throw new Error(data?.error || "no session");
     const fresh = data.created || fromSurvey;
@@ -194,45 +309,61 @@ export default function OnboardingFlow() {
     if (fresh) await savePrefs(); else finish();
   }
 
+  // After the paywall: someone already signed in to an account goes on to notifications; everyone
+  // else is offered an account (optional).
+  async function afterPaywall() {
+    if (realAccount) { go("notify"); await savePrefs(); } else go("account");
+  }
+
   async function subscribe() {
-    capture("app_subscribe_tapped");
+    capture("app_subscribe_tapped", { trial_days: trialDays });
     if (purchasesReady() && pkg) {
       setBusy(true);
       let ok = false;
       try { ok = await buyPremium(pkg, user?.id); } catch { setNote("The purchase didn’t go through. Try again."); }
       if (ok) {
-        capture("app_subscribed");
-        try {
-          // A website account signed in here keeps using that account; everyone else gets in with none.
-          if (isSignedIn) { await attachPurchase(); go("notify"); await savePrefs(); } else await enterApp();
-        } catch {
-          setNote("You’re subscribed, but the app couldn’t open. Tap Restore purchases.");
-        }
+        capture("app_subscribed", { trial_days: trialDays });
+        setBought(true);
+        if (realAccount) await attachPurchase().catch(() => {});
+        await afterPaywall();
       }
       setBusy(false);
       return;
     }
     if (isTestHost()) { await skipPayment(); return; }
-    setNote("Subscriptions open when the app launches on the App Store.");
+    setNote("Pro opens in the App Store version of the app.");
   }
 
-  // dev.petespostings.com / localhost only: in without Apple's purchase sheet.
+  function continueFree() {
+    capture("app_paywall_skipped");
+    afterPaywall();
+  }
+
+  // Skip for now on the account screen: in with the hidden account (Pro if they just paid).
+  async function skipAccount() {
+    capture("app_account_skipped", { bought });
+    setBusy(true); setNote("");
+    try { await enterApp({ test: !purchasesReady() && isTestHost() }); } catch (err) {
+      setNote(bought ? "You’re subscribed, but the app couldn’t open. Tap Restore purchases on the Log in screen." : `Couldn’t open the app (${err?.message || "unknown"}). Try again.`);
+    }
+    setBusy(false);
+  }
+
+  // dev.petespostings.com / localhost only: Pro without Apple's purchase sheet.
   async function skipPayment() {
     unlockForTesting();
-    if (isSignedIn) { go("notify"); await savePrefs(); return; }
-    setBusy(true);
-    try { await enterApp({ test: true }); } catch (err) { setNote(`Test sign-in failed (${err?.message || "unknown"}).`); }
-    setBusy(false);
+    setBought(true);
+    await afterPaywall();
   }
 
   async function restore() {
     if (!purchasesReady()) { setNote("Restoring works in the App Store version of the app."); return; }
     setBusy(true);
     const ok = await restorePremium(user?.id).catch(() => false);
-    if (!ok) { setBusy(false); setNote("No Premium subscription found for this Apple ID."); return; }
+    if (!ok) { setBusy(false); setNote("No Pro subscription found for this Apple ID."); return; }
     capture("app_restored");
     try {
-      if (isSignedIn) { await attachPurchase(); finish(); } else await enterApp({ fromSurvey: step === "paywall" });
+      if (realAccount) { await attachPurchase(); finish(); } else await enterApp({ fromSurvey: step === "paywall" });
     } catch {
       setNote("We found your subscription but couldn’t open the app. Try again.");
     }
@@ -251,7 +382,7 @@ export default function OnboardingFlow() {
 
   // Wait for the sign-in to load before showing anything: a returning member goes straight to
   // their jobs instead of seeing "Hi!" flash first.
-  if (!restored || !isLoaded || (isSignedIn && paid && (step === "welcome" || step === "paywall" || step === "signin"))) {
+  if (!restored || !isLoaded || (isSignedIn && !busy && (step === "welcome" || step === "login") && !(fromSettings && isAppOnly(user))) || (isSignedIn && paid && step === "paywall")) {
     return <div className="ob ob-navy ob-loading" role="status" aria-label="Loading"><span className="pete-hop" aria-hidden="true" /></div>;
   }
 
@@ -270,19 +401,70 @@ export default function OnboardingFlow() {
     <div className="ob-ask"><Pete size={60} /><p className="ob-bubble">{text}</p></div>
   );
 
-  if (step === "signin") return (
+  // Sign in with Apple, or an email and then the 6-digit code it gets (Log in and Create account).
+  const AppleLogo = () => <svg width="18" height="20" viewBox="0 0 17 20" fill="currentColor" aria-hidden="true"><path d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.6 4.7 2 5.7 1.1 7.3c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.9 3.4-.9 1.6 0 2 .9 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.9-1.1-3-4.2zM11.5 3c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z" /></svg>;
+  const authBlock = pending ? (
+    <div className="ob-auth">
+      <p className="ob-auth-sent">We sent a 6-digit code to <b>{email.trim()}</b>.</p>
+      <label className="ob-field-label" htmlFor="ob-code">Code</label>
+      <input id="ob-code" className="ob-field ob-field-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456"
+        value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => { if (e.key === "Enter") checkCode(); }} />
+      <button className="ob-btn" disabled={busy} onClick={checkCode}>{busy ? "Checking…" : step === "login" ? "Log in" : "Continue"}</button>
+      <p className="ob-auth-row">
+        <button type="button" className="ob-link" disabled={busy} onClick={sendCode}>Resend code</button>
+        <button type="button" className="ob-link" disabled={busy} onClick={() => { setPending(null); setCode(""); setNote(""); }}>Use a different email</button>
+      </p>
+    </div>
+  ) : (
+    <div className="ob-auth">
+      {appleSignInReady() && (
+        <>
+          <button className="ob-btn ob-btn-apple" disabled={busy} onClick={appleSignIn}><AppleLogo />Continue with Apple</button>
+          <p className="ob-or">or</p>
+        </>
+      )}
+      <label className="ob-field-label" htmlFor="ob-email">Email</label>
+      <input id="ob-email" className="ob-field" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" placeholder="you@school.edu"
+        value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") sendCode(); }} />
+      <button className="ob-btn ob-btn-light" disabled={busy} onClick={sendCode}>{busy ? "Sending…" : "Send me a code"}</button>
+    </div>
+  );
+
+  if (step === "login") return (
     <main key={step} className="ob ob-navy">
-      <div className="ob-brand"><img src="/logo-mark.svg" alt="" width="22" height="22" /> Pete&rsquo;s Postings</div>
-      <div className="ob-hero">
-        <p className="ob-say">Welcome back! Restore your subscription to pick up where you left off.</p>
-        <Pete size={170} wave />
+      <div className="ob-top">
+        <button type="button" className="ob-back" aria-label="Back" onClick={() => { if (fromSettings) router.replace("/jobs"); else { setPending(null); go("welcome"); } }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
       </div>
-      <div className="ob-actions">
-        <button className="ob-btn" disabled={busy} onClick={restore}>{busy ? "Checking…" : "Restore my subscription"}</button>
-        <button className="ob-btn ob-btn-ghost" disabled={busy} onClick={signIn}>I pay on the website</button>
-        {note && <p className="ob-note" role="status">{note}</p>}
-        <button type="button" className="ob-link" onClick={() => { capture("app_signin_new_here"); go("welcome"); }}>I&rsquo;m new here</button>
+      <div className="ob-auth-head">
+        <Pete size={58} />
+        <h1 className="ob-h1">{fromSettings ? "Log in or create an account" : "Welcome back"}</h1>
       </div>
+      <p className="ob-sub ob-auth-sub">{fromSettings
+        ? "Your picks, saved roles and Pro move to the account, so they follow you to a new phone and petespostings.com."
+        : "Log in with the account you use in the app or on petespostings.com. Your picks, saved roles and Pro come with you."}</p>
+      {authBlock}
+      {note && <p className="ob-note" role="status">{note}</p>}
+      {!fromSettings && !pending && (
+        <div className="ob-auth-foot">
+          <button type="button" className="ob-link" disabled={busy} onClick={restore}>Restore a purchase</button>
+          <button type="button" className="ob-link" onClick={() => { capture("app_signin_new_here"); go("welcome"); }}>New here? Get started</button>
+        </div>
+      )}
+    </main>
+  );
+
+  if (step === "account") return (
+    <main key={step} className="ob ob-navy">
+      <div className="ob-auth-head">
+        <Pete size={58} mood="happy" />
+        <h1 className="ob-h1">{bought ? "You’re Pro! Save it to an account" : "Save your picks"}</h1>
+      </div>
+      <p className="ob-sub ob-auth-sub">Make a free account so nothing is lost if you change phones. Your picks, saved roles{bought ? " and Pro" : ""} work on petespostings.com too.</p>
+      {authBlock}
+      {note && <p className="ob-note" role="status">{note}</p>}
+      {!pending && <button type="button" className="ob-link ob-auth-skip" disabled={busy} onClick={skipAccount}>{busy ? "One moment…" : "Skip for now"}</button>}
     </main>
   );
 
@@ -300,6 +482,7 @@ export default function OnboardingFlow() {
       </div>
       <div className="ob-actions">
         <button className="ob-btn" onClick={() => go("area")}>Get started</button>
+        <button type="button" className="ob-link" onClick={() => { capture("app_welcome_login"); go("login"); }}>I already have an account</button>
       </div>
     </main>
   );
@@ -420,56 +603,86 @@ export default function OnboardingFlow() {
     </main>
   );
 
-  if (step === "paywall") return (
-    <main key={step} className="ob ob-cream">
-      {bar}
-      <div className="ob-mid">
-      <div className="ob-pay-head"><Pete size={76} mood="lock" /><h1 className="ob-h1">Land more interviews</h1></div>
-      <p className="ob-pay-proof">Apply before your competition. Here&rsquo;s how:</p>
-      <ul className="ob-checks">
-        <li><Check />Tracked directly from bank career sites, not from a third party</li>
-        <li><Check />Push notifications the second roles go live</li>
-      </ul>
-      <div className="ob-plan"><span><strong>Premium</strong><small>Billed monthly</small></span><b className="tnum">${price}<small>/mo</small></b></div>
-      </div>
-      <div className="ob-actions">
-        <button className="ob-btn" disabled={busy} onClick={subscribe}>Start landing interviews</button>
-        {note && <p className="ob-note" role="status">{note}</p>}
-        <p className="ob-fine">{pkg?.product?.priceString || `$${price}`}/month, charged to your Apple ID. Renews monthly until you cancel in Settings.</p>
-        <p className="ob-legal">
-          <button type="button" className="ob-link ob-link-quiet" disabled={busy} onClick={restore}>Restore purchases</button>
-          <a href="/terms">Terms</a><a href="/privacy">Privacy</a>
-        </p>
-        {/* dev.petespostings.com / localhost only (never the live site the App Store app uses):
-            skip Apple's purchase sheet, which needs a sandbox Apple account on a test install. */}
-        {isTestHost() && (
-          <button type="button" className="ob-link ob-link-quiet" disabled={busy} onClick={skipPayment}>
-            Skip payment (test build only)
+  // Free vs Pro side by side. The X and "Continue with free" carry on without paying.
+  if (step === "paywall") {
+    const tick = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Included"><path d="M5 12l5 5L19 7" /></svg>;
+    const priceStr = pkg?.product?.priceString || `$${price}`;
+    return (
+      <main key={step} className="ob ob-cream">
+        <div className="ob-top">
+          <button type="button" className="ob-back" aria-label="Close and continue with free" disabled={busy} onClick={continueFree}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
-        )}
-      </div>
-    </main>
-  );
+        </div>
+        <div className="ob-mid">
+          <div className="ob-pay-head"><Pete size={56} mood="lock" /><h1 className="ob-h1">Land more interviews</h1></div>
+          <p className="ob-pay-proof">Apply before your competition. Here&rsquo;s how:</p>
+          <table className="ob-cmp">
+            <thead><tr><th scope="col"><span className="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" className="ob-cmp-pro">Pro</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Every open role at {FIRM_LABEL} firms</th><td>{tick}</td><td className="ob-cmp-pro">{tick}</td></tr>
+              <tr><th scope="row">Roles posted in the last 48 hours</th><td>Locked</td><td className="ob-cmp-pro">{tick}</td></tr>
+              <tr><th scope="row">A push the second a role goes live</th><td>Daily</td><td className="ob-cmp-pro">{tick}</td></tr>
+              <tr><th scope="row">Tracked from bank career sites, not a third party</th><td>{tick}</td><td className="ob-cmp-pro">{tick}</td></tr>
+            </tbody>
+          </table>
+          <div className="ob-plan">
+            <span><strong>{trialDays ? `${trialDays} days free` : "Pro"}</strong><small>{trialDays ? "Then billed monthly" : "Billed monthly"}</small></span>
+            <b className="tnum">{priceStr}<small>/mo</small></b>
+          </div>
+        </div>
+        <div className="ob-actions">
+          <button className="ob-btn" disabled={busy} onClick={subscribe}>{trialDays ? `Try ${trialDays} days free` : "Start landing interviews"}</button>
+          {note && <p className="ob-note" role="status">{note}</p>}
+          <button type="button" className="ob-link ob-link-dark" disabled={busy} onClick={continueFree}>Continue with free</button>
+          <p className="ob-fine">{trialDays
+            ? `Free for ${trialDays} days, then ${priceStr}/month, charged to your Apple ID. Cancel in Settings before the trial ends and you won’t be charged.`
+            : `${priceStr}/month, charged to your Apple ID. Renews monthly until you cancel in Settings.`}</p>
+          <p className="ob-legal">
+            <button type="button" className="ob-link ob-link-quiet" disabled={busy} onClick={restore}>Restore purchases</button>
+            <a href="/terms">Terms</a><a href="/privacy">Privacy</a>
+          </p>
+          {/* dev.petespostings.com / localhost only (never the live site the App Store app uses):
+              skip Apple's purchase sheet, which needs a sandbox Apple account on a test install. */}
+          {isTestHost() && (
+            <button type="button" className="ob-link ob-link-quiet" disabled={busy} onClick={skipPayment}>
+              Skip payment (test build only)
+            </button>
+          )}
+        </div>
+      </main>
+    );
+  }
 
-  // notify
+  // notify: Pro gets a push for every new role; free gets one summary a day.
+  const pro = bought || paid;
   return (
     <main key={step} className="ob ob-navy">
       <div className="ob-center ob-center-top">
-        <h1 className="ob-h1">You&rsquo;re in! The second a role posts, you&rsquo;ll know</h1>
-        <p className="ob-sub">Turn on notifications so you hear about new roles before other job platforms do.</p>
+        <h1 className="ob-h1">{pro ? <>You&rsquo;re in! The second a role posts, you&rsquo;ll know</> : <>You&rsquo;re in! Want a daily summary?</>}</h1>
+        <p className="ob-sub">{pro
+          ? "Turn on notifications so you hear about new roles before other job platforms do."
+          : "Once a day, Pete tells you how many new roles matched your picks."}</p>
       </div>
       <div className="ob-push" aria-hidden="true">
-        <div><img src="/logo-mark.svg" alt="" width="22" height="22" /><p><b>Pete&rsquo;s Postings <i>now</i></b>Goldman Sachs just posted: 2027 Investment Banking Summer Analyst. Apply →</p></div>
-        <div><img src="/logo-mark.svg" alt="" width="22" height="22" /><p><b>Pete&rsquo;s Postings <i>4m ago</i></b>Morgan Stanley just posted: 2027 Sales &amp; Trading Summer Analyst. Apply →</p></div>
+        {pro ? (
+          <>
+            <div><img src="/logo-mark.svg" alt="" width="22" height="22" /><p><b>Pete&rsquo;s Postings <i>now</i></b>Goldman Sachs just posted: 2027 Investment Banking Summer Analyst. Apply →</p></div>
+            <div><img src="/logo-mark.svg" alt="" width="22" height="22" /><p><b>Pete&rsquo;s Postings <i>4m ago</i></b>Morgan Stanley just posted: 2027 Sales &amp; Trading Summer Analyst. Apply →</p></div>
+          </>
+        ) : (
+          <div><img src="/logo-mark.svg" alt="" width="22" height="22" /><p><b>Pete&rsquo;s Postings <i>8:00 AM</i></b>14 new roles matched your picks yesterday, including 3 at Goldman Sachs. Tap to see them.</p></div>
+        )}
       </div>
       <div className="ob-actions">
         <button className="ob-btn" disabled={busy} onClick={async () => {
-          capture("app_notifications_tapped");
+          capture("app_notifications_tapped", { pro });
           setBusy(true);
+          await entering.current;
           const on = await enablePush();
-          capture(on ? "app_notifications_on" : "app_notifications_declined");
+          capture(on ? "app_notifications_on" : "app_notifications_declined", { pro });
           finish();
-        }}>Turn on alerts</button>
+        }}>{pro ? "Turn on alerts" : "Turn on daily summary"}</button>
         <button className="ob-btn ob-btn-text" disabled={busy} onClick={finish}>Not now</button>
       </div>
     </main>

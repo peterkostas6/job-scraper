@@ -7,7 +7,8 @@ import UserNotifications
 // The app's bottom tab bar is Apple's own UITabBar (system look, haptics, accessibility), laid
 // over the web view. The site decides what each tab does: a tap is sent to the page as a
 // "tabTap" event (index 0-4, same order as the site's .tabbar), and the page tells the bar which
-// tab is selected and whether it should show at all (it's hidden during onboarding).
+// tab is selected and whether it should show at all (it's hidden during onboarding). Since 1.0.2
+// the page also sets the tabs themselves (setTabs): free users get a coral Pro tab, Pro users New.
 
 class MainViewController: CAPBridgeViewController, UITabBarDelegate {
     let tabBar = UITabBar()
@@ -81,6 +82,7 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setWidgetToken", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearBadge", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setTabs", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeTabsPlugin?
 
@@ -183,6 +185,34 @@ public class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
+    }
+
+    // The tabs, from the page: [{ title, icon, selectedIcon, accent }] with SF Symbol names.
+    // accent: drawn in coral whether or not it's selected (the Pro tab for free users).
+    @objc func setTabs(_ call: CAPPluginCall) {
+        guard let raw = call.getArray("items") as? [[String: Any]], !raw.isEmpty else { return call.reject("no items") }
+        let coral = UIColor(red: 1, green: 107 / 255, blue: 91 / 255, alpha: 1)
+        DispatchQueue.main.async {
+            guard let bar = self.bar else { return call.resolve() }
+            let selected = bar.selectedItem?.tag
+            bar.items = raw.enumerated().map { i, t in
+                let title = t["title"] as? String ?? ""
+                var image = UIImage(systemName: t["icon"] as? String ?? "circle")
+                var picked = UIImage(systemName: t["selectedIcon"] as? String ?? t["icon"] as? String ?? "circle")
+                let item = UITabBarItem(title: title, image: nil, selectedImage: nil)
+                if t["accent"] as? Bool == true {
+                    image = image?.withTintColor(coral, renderingMode: .alwaysOriginal)
+                    picked = picked?.withTintColor(coral, renderingMode: .alwaysOriginal)
+                    item.setTitleTextAttributes([.foregroundColor: coral], for: .normal)
+                }
+                item.image = image
+                item.selectedImage = picked
+                item.tag = i
+                return item
+            }
+            if let tag = selected, let items = bar.items, tag < items.count { bar.selectedItem = items[tag] }
+            call.resolve()
+        }
     }
 
     // index -1 clears the selection.

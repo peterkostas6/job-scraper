@@ -77,9 +77,9 @@ export function buildSmsText(jobs, withOptOut, shortUrls) {
 }
 
 // Text for accounts past their free days: no titles, just enough to want to open it.
-// The link is a /j/ link, which sends them to /pricing until they have Premium.
+// The link is a /j/ link, which sends them to /pricing until they have Pro.
 // The one text a free account gets after its trial ends: the roles that just matched, and that
-// texts stop here unless they go Premium. After it, free accounts get no more texts (email and
+// texts stop here unless they go Pro. After it, free accounts get no more texts (email and
 // app push carry on), because texts cost money to send.
 export function buildFinalSmsText(jobs, url) {
   const clean = (s) => String(s).replace(/[^\x20-\x7E]/g, "");
@@ -88,7 +88,7 @@ export function buildFinalSmsText(jobs, url) {
     : banks.length === 2 ? `${banks[0]} and ${banks[1]}`
     : `${banks[0]}, ${banks[1]} and ${banks.length - 2} more`;
   const found = jobs.length === 1 ? `${at} just posted a role that matches you` : `${at} just posted ${jobs.length} roles that match you`;
-  return `Pete's Postings: ${found}.\n\nYour free trial is over, so this is your last text alert. Get Premium ($4.99/mo) to see ${jobs.length === 1 ? "it" : "them"} and keep getting texts the second roles post: ${url || "petespostings.com/pricing"}\n\nReply STOP to opt out`;
+  return `Pete's Postings: ${found}.\n\nYour free trial is over, so this is your last text alert. Get Pro ($4.99/mo) to see ${jobs.length === 1 ? "it" : "them"} and keep getting texts the second roles post: ${url || "petespostings.com/pricing"}\n\nReply STOP to opt out`;
 }
 
 // Whether this number already got the last-text-alert message above.
@@ -161,7 +161,7 @@ export async function logNotification({ userId = null, channel, status, recipien
 
 /**
  * Send one email and (if enabled) one SMS to a user for a batch of jobs.
- * isFree: the account isn't Premium; the alert still goes out and is logged as a free alert.
+ * isFree: the account isn't Pro; the alert still goes out and is logged as a free alert.
  * Returns { emailSent, smsSent, failed } — failed is true only when the email could not
  * be delivered, so the caller queues the jobs for the retry sweep.
  */
@@ -260,9 +260,10 @@ export async function sendUserNotification({ resend, sms, userId, email, firstNa
     }
   }
 
-  // iPhone app: one push to each of the person's phones. Not from the held-text sweep or the
-  // email retry sweep (push: false), whose jobs were already pushed when they were found.
-  if (push && !smsOnly && prefs?.pushEnabled && prefs?.pushTokens?.length && apnsConfigured()) {
+  // iPhone app: one push to each of the person's phones, for Pro only (free accounts get the daily
+  // summary instead: app/api/cron/daily-summary). Not from the held-text sweep or the email retry
+  // sweep (push: false), whose jobs were already pushed when they were found.
+  if (push && !smsOnly && !isFree && prefs?.pushEnabled && prefs?.pushTokens?.length && apnsConfigured()) {
     try {
       const short = jobs.length === 1 ? await shortLink(uid, jobs[0].link, "push") : null;
       const badge = userId ? await bumpBadge(userId, jobs.length) : null;

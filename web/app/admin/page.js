@@ -22,7 +22,7 @@ const ago = (v) => {
   return `${Math.round(m / 1440)}d ago`;
 };
 const money = (n) => `$${n.toFixed(n > 0 && n < 1 ? 3 : 2)}`;
-const PLAN_LABEL = { premium: "Premium", trial: "Free days", free: "No Premium" };
+const PLAN_LABEL = { premium: "Pro", trial: "Free days", free: "No Pro" };
 const SORTS = {
   texts: { label: "Most texts", fn: (a, b) => b.texts - a.texts || b.createdAt - a.createdAt },
   newest: { label: "Newest", fn: (a, b) => b.createdAt - a.createdAt },
@@ -96,7 +96,7 @@ export default function AdminPage() {
   const totalTexts = users.reduce((n, u) => n + u.texts, 0);
   const stats = [
     ["Users", users.length],
-    ["Premium", count((u) => u.plan === "premium")],
+    ["Pro", count((u) => u.plan === "premium")],
     ["In free days", count((u) => u.plan === "trial")],
     ["Texts on", count((u) => u.textsOn)],
     ["Texts sent", totalTexts],
@@ -131,7 +131,7 @@ export default function AdminPage() {
             <p className="adm-sub">Goes to {fmtPhone(myPhone)}, the number in your alert preferences.</p>
             <div className="adm-actions">
               <button className="adm-btn" onClick={() => sendTest("normal")} disabled={Boolean(sending)}>{sending === "normal" ? "Sending…" : "Normal alert"}</button>
-              <button className="adm-btn adm-btn-coral" onClick={() => sendTest("locked")} disabled={Boolean(sending)}>{sending === "locked" ? "Sending…" : "No-Premium alert"}</button>
+              <button className="adm-btn adm-btn-coral" onClick={() => sendTest("locked")} disabled={Boolean(sending)}>{sending === "locked" ? "Sending…" : "No-Pro alert"}</button>
               <button className="adm-btn" onClick={() => sendTest("welcome")} disabled={Boolean(sending)}>{sending === "welcome" ? "Sending…" : "Welcome text + contact card"}</button>
             </div>
             {sendResult && <p className="adm-sub adm-result" role="status">{sendResult}</p>}
@@ -147,9 +147,9 @@ export default function AdminPage() {
           <input className="adm-input" type="search" placeholder="Search name, email or phone" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search users" />
           <select className="adm-input adm-select" value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Filter users">
             <option value="all">Everyone</option>
-            <option value="premium">Premium</option>
+            <option value="premium">Pro</option>
             <option value="trial">In free days</option>
-            <option value="free">No Premium</option>
+            <option value="free">No Pro</option>
             <option value="textsOn">Texts on</option>
           </select>
           <select className="adm-input adm-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort users">

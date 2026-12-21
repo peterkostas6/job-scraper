@@ -21,7 +21,7 @@ export async function GET() {
       jobType: "all",
     };
 
-    // Free accounts: where their 3 free days of alert links stand (Premium: null).
+    // Free accounts: where their 3 free days of alert links stand (Pro: null).
     const trial = user.publicMetadata?.subscribed === true ? null : alertTrial(user.createdAt);
 
     // hasPrefs: they have saved preferences at least once (alerts on or off).

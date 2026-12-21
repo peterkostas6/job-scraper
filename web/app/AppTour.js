@@ -16,6 +16,8 @@ export const TOUR_SEEN_KEY = "pp_app_tour_seen"; // set once finished or skipped
 const STEPS = [
   // rows: the box ends on the bottom edge of the last whole one that fits, never through a job.
   { sel: ".jobs-list-browse", title: "Your jobs", body: "The newest roles, matched to your picks.", radius: 22, maxH: 0.42, rows: ".job-row, .job-row-header, .jsec-head" },
+  // Free users on app 1.0.2+: the coral Pro tab.
+  { sel: '.tabbar > [data-accent="1"]', title: "Pro", body: "See roles the day they post, before everyone else.", radius: 16 },
   { sel: ".tabbar .tab-main", title: "Your preferences", body: "Change what I notify you about.", round: true },
   { sel: ".tabbar > :nth-child(3)", title: "Saved roles", body: "Save roles and mark them Applied.", radius: 16 },
   { sel: ".tabbar > :nth-child(5)", title: "Your account", body: "Settings and subscription. Good luck!", radius: 16, happy: true },
@@ -50,7 +52,8 @@ export default function AppTour() {
     const measure = () => {
       const el = document.querySelector(s.sel);
       if (!el) {
-        if (++tries > 25) setStep((n) => n + 1);
+        // A tab that isn't on this bar (Pro, for Pro users and older app builds) is skipped at once.
+        if (++tries > (s.sel.startsWith(".tabbar") && document.querySelector(".tabbar") ? 0 : 25)) setStep((n) => n + 1);
         else timer = setTimeout(measure, 200);
         return;
       }

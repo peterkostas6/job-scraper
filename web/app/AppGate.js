@@ -1,11 +1,11 @@
 "use client";
 
-// The iPhone app's hard paywall: inside the app, anyone without a paid account is sent to the
-// onboarding (which ends at the paywall). Does nothing on the website.
+// The iPhone app's gate: inside the app, anyone without an account (free or Pro) is sent to the
+// onboarding, or to Log in if this phone has had an account. Does nothing on the website.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
-import { isApp, hasAppAccess, APP_OPEN_PATHS, APP_WEB_ONLY_PATHS, needsAppUpdate, APP_STORE_URL } from "@/lib/app-access";
+import { isApp, isAppPro, appSetsTabs, APP_OPEN_PATHS, APP_WEB_ONLY_PATHS, needsAppUpdate, APP_STORE_URL } from "@/lib/app-access";
 import { onPushTap, nativeTabs, requestReview, clearIconBadge } from "@/lib/native";
 import AppTour from "./AppTour";
 
@@ -52,7 +52,7 @@ function NativeTabBridge() {
     if (!isApp()) return;
     const html = document.documentElement;
     let ready = false, off = () => {}, raf = 0;
-    const last = { vis: null, idx: null };
+    const last = { vis: null, idx: null, spec: null };
     const sync = () => {
       if (!ready) return;
       const bar = document.querySelector(".tabbar");
@@ -65,6 +65,12 @@ function NativeTabBridge() {
         // closes, light the page's own tab (Jobs or Saved) again.
         last.idx = null;
         nativeTabs.call("setVisible", { visible: vis }).then((r) => { if (vis && r?.height) html.style.setProperty("--tabbar-h", `${r.height}px`); }).catch(() => {});
+      }
+      // 1.0.2+: the page's tabs (their data-nt/ni/nis/accent attributes) become the native tabs.
+      if (bar && appSetsTabs()) {
+        const items = [...bar.children].map((t) => ({ title: t.dataset.nt || "", icon: t.dataset.ni || "circle", selectedIcon: t.dataset.nis || t.dataset.ni || "circle", accent: t.dataset.accent === "1" }));
+        const spec = JSON.stringify(items);
+        if (spec !== last.spec) { last.spec = spec; last.idx = null; nativeTabs.call("setTabs", { items }).catch(() => {}); }
       }
       if (!vis || html.classList.contains("tour-on")) return;
       const idx = [...bar.children].findIndex((t) => t.classList.contains("is-on"));
@@ -149,19 +155,20 @@ export default function AppGate() {
     if (user) { try { localStorage.setItem("pp_had_account", "1"); } catch {} }
     let hadAccount = false;
     try { hadAccount = localStorage.getItem("pp_had_account") === "1"; } catch {}
-    if (!hasAppAccess(user)) window.location.replace(!user && hadAccount ? "/onboarding?step=signin" : "/onboarding");
+    if (!user) window.location.replace(hadAccount ? "/onboarding?step=login" : "/onboarding");
     else if (APP_WEB_ONLY_PATHS.includes(pathname)) window.location.replace("/jobs");
   }, [isLoaded, user, pathname]);
 
   // Home and Lock Screen widgets: give them this account's widget key (or clear it on sign-out).
+  // Widgets show the newest roles, so they're Pro only.
   // App builds before 1.0.1 have no widgets, so the native call just fails quietly there.
   useEffect(() => {
     if (!isLoaded) return;
-    if (!user || !hasAppAccess(user)) { nativeTabs.call("setWidgetToken", { token: "" }).catch(() => {}); return; }
+    if (!user || !isAppPro(user)) { nativeTabs.call("setWidgetToken", { token: "" }).catch(() => {}); return; }
     fetch("/api/app/widget-token").then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (d?.token) nativeTabs.call("setWidgetToken", { token: d.token, base: window.location.origin }).catch(() => {});
     }).catch(() => {});
-  }, [isLoaded, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isLoaded, user?.id, user?.publicMetadata?.subscribed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opening the app clears the red number on its icon, here and on the server's count. Builds
   // without clearBadge reject, so the server never starts badging them.

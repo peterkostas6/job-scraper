@@ -1,5 +1,6 @@
-// The iPhone app (ios-app/) has a hard paywall: only paying accounts get past onboarding.
-// A Premium subscription bought on the website counts too. The website itself never uses this.
+// The iPhone app (ios-app/) is free to use with an account (a hidden one made on the phone if
+// they skip signing up). Pro, bought in the app or on the website, unlocks the last 48 hours and
+// instant push alerts. The website itself never uses this.
 
 // The iPhone app's App Store listing (live since 2026-12-17).
 export const APP_STORE_ID = "6838888333";
@@ -21,6 +22,10 @@ const olderThan = (a, b) => {
 };
 export const needsAppUpdate = () => Boolean(MIN_APP_VERSION && appVersion() && olderThan(appVersion(), MIN_APP_VERSION));
 
+// App 1.0.2+ lets the page set the native tab bar's tabs (NativeTabs setTabs), which the Pro / New
+// tab needs. Older builds keep their fixed tabs: Jobs, My Preferences, Saved, Request, Settings.
+export const appSetsTabs = () => Boolean(appVersion() && !olderThan(appVersion(), "1.0.2"));
+
 export const isApp = () => typeof navigator !== "undefined" && /PetesPostingsApp/.test(navigator.userAgent);
 
 // Until Apple in-app purchase is connected, Subscribe on the dev site and localhost unlocks the
@@ -33,15 +38,15 @@ export const isTestHost = () => {
 const TEST_KEY = "pp_test_premium";
 export const unlockForTesting = () => { try { localStorage.setItem(TEST_KEY, "1"); } catch {} };
 
-// Nobody uses the app without an account: signed out always means locked, test unlock included.
-export function hasAppAccess(user) {
+// Pro in the app: a paid account (App Store or website), or the dev-only test unlock.
+export function isAppPro(user) {
   if (!user) return false;
   if (user.publicMetadata?.subscribed === true) return true;
   if (!isTestHost()) return false;
   try { return localStorage.getItem(TEST_KEY) === "1"; } catch { return false; }
 }
 
-// Pages a locked app user may still open: the onboarding itself and the policies it links to.
+// Pages someone without an account may open in the app: the onboarding and the policies it links to.
 export const APP_OPEN_PATHS = ["/onboarding", "/terms", "/privacy"];
 
 // Website-only pages (landing pages, the website sign-up and text-alert setup, pricing): the app

@@ -1,6 +1,6 @@
 // GET /api/app/widget?t=<key> — what the iPhone widgets show: the newest live roles matching
 // this user's alert preferences (last 30 days), and how many matched in the last 24 hours.
-// Premium only, like the app; anyone else gets { locked: true }.
+// Pro only, like the app; anyone else gets { locked: true }.
 import { sql } from "@vercel/postgres";
 import { clerkClient } from "@clerk/nextjs/server";
 import { widgetUserId } from "@/lib/widget";

@@ -76,7 +76,7 @@ export async function POST(req) {
     // Tell the owners about every new subscription. A failed notice only goes to the logs.
     try {
       const resend = new Resend(process.env.RESEND_API_KEY);
-      const plan = `Premium, ${PLANS[m.plan]?.name || "monthly"}${PLANS.monthly.trialDays ? ` (${PLANS.monthly.trialDays}-day free trial)` : ""}`;
+      const plan = `Pro, ${PLANS[m.plan]?.name || "monthly"}${PLANS.monthly.trialDays ? ` (${PLANS.monthly.trialDays}-day free trial)` : ""}`;
       const notice = newMemberEmail({
         subject: `New Pro subscriber: ${who.email || "no email"}`,
         heading: "Someone subscribed to Pro",
@@ -130,7 +130,7 @@ export async function POST(req) {
       );
       if (user) {
         await clerk.users.updateUserMetadata(user.id, {
-          // An App Store subscription (lib/app-store.js) keeps them Premium.
+          // An App Store subscription (lib/app-store.js) keeps them Pro.
           publicMetadata: { subscribed: user.publicMetadata?.appStoreActive === true },
         });
         await captureServer(user.id, "subscription_payment_failed", { status, $set: { subscribed: false } });

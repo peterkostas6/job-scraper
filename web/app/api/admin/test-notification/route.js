@@ -1,6 +1,6 @@
 // GET /api/admin/test-notification?to=<email>[&phone=<e164>] — sends one sample alert through the
 // shared sender so email and SMS delivery can be checked without waiting for a real posting.
-// Add &locked=1 to send the text someone without Premium gets (its link opens /pricing).
+// Add &locked=1 to send the text someone without Pro gets (its link opens /pricing).
 // Add &resendLast=1 to send the jobs from the most recent real text alert instead of the samples.
 // GET ...?preview=alert|welcome|prefs|club — returns the rendered HTML instead of sending.
 // Guarded by CRON_SECRET (Authorization: Bearer, or ?key= for browser previews).
@@ -40,7 +40,7 @@ export async function GET(request) {
   const url = new URL(request.url);
   const cronSecret = process.env.CRON_SECRET;
   const keyed = !cronSecret || request.headers.get("authorization") === `Bearer ${cronSecret}` || url.searchParams.get("key") === cronSecret;
-  // Without the key, a signed-in user may send themselves the no-Premium sample text
+  // Without the key, a signed-in user may send themselves the no-Pro sample text
   // (?locked=1, no email), and only to the phone number saved in their own alert preferences.
   const admin = keyed || (await isAdmin());
   const authed = admin || (await ownPhoneSample(url));

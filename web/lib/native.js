@@ -24,7 +24,7 @@ async function purchases(userId) {
 
 const isActive = (info) => Boolean(info?.entitlements?.active?.[ENTITLEMENT]);
 
-// The Premium package from RevenueCat's current offering, with Apple's local price string.
+// The Pro package from RevenueCat's current offering, with Apple's local price string.
 export async function getPremiumPackage(userId) {
   const P = await purchases(userId);
   if (!P) return null;
@@ -32,7 +32,24 @@ export async function getPremiumPackage(userId) {
   return current?.monthly || current?.availablePackages?.[0] || null;
 }
 
-// Opens Apple's purchase sheet. Returns true when Premium is active afterwards; false if cancelled.
+// Days free before the first charge (Apple's free-trial introductory offer, set in App Store
+// Connect), or 0 when there's no trial or this Apple ID already used it. Pages only promise a trial
+// when this says so; Apple's own purchase sheet always shows the real terms too.
+const TRIAL_UNIT_DAYS = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
+export async function freeTrialDays(pkg) {
+  const product = pkg?.product;
+  const intro = product?.introPrice;
+  if (!intro || intro.price !== 0) return 0;
+  try {
+    const P = await purchases();
+    const r = await P.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: [product.identifier] });
+    const status = r?.[product.identifier]?.status;
+    if (status === 1 || status === 3) return 0; // 1: already used it, 3: no offer
+  } catch {}
+  return (TRIAL_UNIT_DAYS[intro.periodUnit] || 0) * (intro.periodNumberOfUnits || 1);
+}
+
+// Opens Apple's purchase sheet. Returns true when Pro is active afterwards; false if cancelled.
 export async function buyPremium(pkg, userId) {
   const P = await purchases(userId);
   try {

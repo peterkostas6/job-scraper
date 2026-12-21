@@ -24,7 +24,9 @@ export async function POST(req) {
       const { data } = await clerk.users.getUserList({ externalId: external, limit: 10 });
       for (const u of data || []) userIds.add(u.id);
     }
-    for (const id of userIds) await syncAppStoreAccess(id);
+    // A hidden app account moved into a real one is deleted (app/api/app/merge); the real one is
+    // found above by the phone's RevenueCat id, so a missing account is skipped.
+    for (const id of userIds) await syncAppStoreAccess(id).catch((err) => { if (err?.status !== 404) throw err; });
   } catch (err) {
     console.error("revenuecat webhook:", err?.message || err);
     return Response.json({ error: "sync failed" }, { status: 500 }); // RevenueCat retries

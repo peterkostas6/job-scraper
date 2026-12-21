@@ -7,7 +7,7 @@ export const APP_STORE_URL = `https://apps.apple.com/us/app/petes-postings/id${A
 
 // Force update: app versions older than this get a full-screen "Update Pete's Postings" page.
 // null = off. Only set it once that version is live on the App Store (people must be able to get it).
-export const MIN_APP_VERSION = null;
+export const MIN_APP_VERSION = "1.0.1";
 
 // The app's version from its user agent ("PetesPostingsApp/1.0.1"); builds before 1.0.1 all say "1.0".
 export function appVersion() {

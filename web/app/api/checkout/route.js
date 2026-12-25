@@ -86,8 +86,8 @@ export async function POST(req) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
-    // Apple Pay and Google Pay appear here as card wallets when they are on in the Stripe dashboard.
-    payment_method_types: ["card"],
+    // No payment_method_types: Stripe shows what's turned on in the dashboard (cards, Apple Pay,
+    // Google Pay, Cash App Pay, Link...) and hides anything that can't do a subscription.
     ...(email && { customer_email: email }),
     line_items: [
       {

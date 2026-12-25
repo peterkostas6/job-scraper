@@ -14,3 +14,16 @@ export async function liveSubscriptionsForEmail(stripe, email, { exclude } = {})
   }
   return subs;
 }
+
+// Whether this email has ever had a subscription (any status, cancelled ones included): the
+// free trial is for first-time subscribers only.
+export async function everSubscribed(stripe, email) {
+  if (!email) return false;
+  const variants = [...new Set([email.trim(), email.trim().toLowerCase()])];
+  const customers = (await Promise.all(variants.map((e) => stripe.customers.list({ email: e, limit: 20 })))).flatMap((r) => r.data);
+  for (const c of new Map(customers.map((x) => [x.id, x])).values()) {
+    const { data } = await stripe.subscriptions.list({ customer: c.id, status: "all", limit: 1 });
+    if (data.length) return true;
+  }
+  return false;
+}

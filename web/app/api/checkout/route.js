@@ -4,12 +4,23 @@ import { auth } from "@clerk/nextjs/server";
 import { clerkClient } from "@clerk/nextjs/server";
 import { PLANS } from "@/lib/plans";
 import { guestMetadata } from "@/lib/guest-checkout";
-import { liveSubscriptionsForEmail } from "@/lib/stripe-subs";
+import { liveSubscriptionsForEmail, everSubscribed } from "@/lib/stripe-subs";
+import { sql } from "@vercel/postgres";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
+// An alert text or email's short-link code (/pricing?alert=<code>) says whose alert it was, so
+// someone who tapped it on their phone can pay without signing in first: the payment goes on
+// that account. Only alert links count (sms/email), and only real accounts.
+async function alertCodeUser(code) {
+  if (typeof code !== "string" || !/^[A-Za-z0-9_-]{3,40}$/.test(code)) return null;
+  const { rows } = await sql`SELECT user_id, source FROM short_links WHERE code = ${code}`;
+  const row = rows[0];
+  return row && (row.source === "sms" || row.source === "email") && row.user_id?.startsWith("user_") ? row.user_id : null;
+}
+
 export async function POST(req) {
-  const { userId } = await auth();
+  const signedIn = (await auth()).userId;
 
   // One plan. The /start page asks to come back to itself so it can finish turning on texts.
   // Without an account, checkout still opens: Stripe collects the email and the account is
@@ -21,6 +32,8 @@ export async function POST(req) {
     body = await req.json();
     if (body.returnTo === "/start") returnTo = body.returnTo;
   } catch {}
+  const alertUser = !signedIn ? await alertCodeUser(body.alertCode).catch(() => null) : null;
+  const userId = signedIn || alertUser;
   // Backing out of Stripe returns to the page they came from (only /pricing asks; default is home).
   const cancelTo = body.cancelTo === "/pricing" ? "/pricing" : returnTo;
   const guest = !userId;
@@ -35,7 +48,7 @@ export async function POST(req) {
   // (0 = no trial). Until it is set there, the site's default applies.
   const price = await stripe.prices.retrieve(priceId, { expand: ["product"] });
   const fromStripe = parseInt(price.metadata?.trial_days ?? price.product?.metadata?.trial_days, 10);
-  const trialDays = Number.isInteger(fromStripe) && fromStripe >= 0 && fromStripe <= 90 ? fromStripe : PLANS.monthly.trialDays;
+  let trialDays = Number.isInteger(fromStripe) && fromStripe >= 0 && fromStripe <= 90 ? fromStripe : PLANS.monthly.trialDays;
 
   // Signed in: the account's email. Guest: what they typed on /start, if anything (Stripe asks otherwise).
   const clerk = await clerkClient();
@@ -55,6 +68,9 @@ export async function POST(req) {
     }
     return Response.json({ alreadyPro: true }, { status: 409 });
   }
+
+  // The free trial is for first-time subscribers only.
+  if (trialDays > 0 && email && (await everSubscribed(stripe, email))) trialDays = 0;
 
   // Meta browser identifiers and plan, stored on the session and subscription so the
   // Stripe webhook can report payments to the ad platforms' Conversions APIs.
@@ -86,12 +102,15 @@ export async function POST(req) {
       metadata: { ...meta, ...(userId && { clerkUserId: userId }) },
     },
     metadata: guest ? { ...meta, ...guestMetadata(body) } : { clerkUserId: userId, ...meta },
-    success_url: guest
+    success_url: alertUser
+      // Paid from an alert link: straight on to the job they tapped (/j/ lets this session through).
+      ? `${siteUrl}/j/${encodeURIComponent(body.alertCode)}?session_id={CHECKOUT_SESSION_ID}`
+      : guest
       ? `${siteUrl}/welcome?session_id={CHECKOUT_SESSION_ID}`
       : returnTo
       ? `${siteUrl}${returnTo}?paid=true&session_id={CHECKOUT_SESSION_ID}`
       : `${siteUrl}?subscribed=true&plan=${plan}&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${siteUrl}${cancelTo}`,
+    cancel_url: alertUser ? `${siteUrl}/pricing?alert=${encodeURIComponent(body.alertCode)}` : `${siteUrl}${cancelTo}`,
   });
 
   return Response.json({ url: session.url });

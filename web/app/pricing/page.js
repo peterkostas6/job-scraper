@@ -178,6 +178,7 @@ export default function PricingPage() {
   const trial = user && !isSubscribed ? trialFor(user.createdAt) : null;
   const inTrial = Boolean(trial && !trial.over);
   const trialDaysLeft = inTrial ? Math.max(1, Math.ceil((trial.endsAt - Date.now()) / 86400000)) : 0;
+  const ctaLabel = PLANS.monthly.trialDays ? `Try Pro free for ${PLANS.monthly.trialDays} days` : "Get Pro";
   // /pricing?alert=<code>: they tapped an alert after their 3 free days.
   const [alertLocked, setAlertLocked] = useState(false);
   useEffect(() => {
@@ -186,13 +187,15 @@ export default function PricingPage() {
     setAlertLocked(true);
     capture("paywall_viewed", { where: "alert_link", signed_in: Boolean(isSignedIn) });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  function handleSubscribe(plan = "monthly") {
+  // alertCode: from an alert link (/pricing?alert=<code>); checkout puts the payment on that
+  // account without signing in first (app/api/checkout).
+  function handleSubscribe(plan = "monthly", alertCode = null) {
     track("InitiateCheckout", planPrice(plan));
     setCheckoutLoading(plan);
     fetch("/api/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan, cancelTo: "/pricing" }),
+      body: JSON.stringify({ plan, cancelTo: "/pricing", ...(alertCode && { alertCode }) }),
     })
       .then((res) => res.json())
       .then((data) => {
@@ -333,6 +336,7 @@ export default function PricingPage() {
             <p className="pw-fine">
               {plan === "club" ? "One invoice for the club. Members verify with their school email."
                 : isSubscribed ? "Change your plan or cancel anytime."
+                : PLANS.monthly.trialDays ? `${PLANS.monthly.trialDays} days free for new members, then $${PLANS.monthly.price}/month. Cancel anytime.`
                 : "Billed monthly. Cancel anytime."}
             </p>
 
@@ -342,18 +346,22 @@ export default function PricingPage() {
               canManageSubscription(user) ? <button className="pw-cta" onClick={openBillingPortal}>Manage subscription</button> : null
             ) : isSignedIn ? (
               <button className="pw-cta" onClick={() => handleSubscribe()} disabled={checkoutLoading !== null}>
-                {checkoutLoading ? "Redirecting…" : "Get Pro"}
+                {checkoutLoading ? "Redirecting…" : ctaLabel}
               </button>
             ) : alertLocked ? (
-              // They already have an account (the alert came to them): sign in, then straight to checkout.
-              <SignInButton mode="modal" forceRedirectUrl="/pricing?checkout=monthly" signUpForceRedirectUrl="/pricing?checkout=monthly">
-                <button className="pw-cta" onClick={() => capture("pro_clicked", { billing: "monthly", signed_in: false, from: "alert_link" })}>Get Pro</button>
-              </SignInButton>
+              // The alert came to their account, so no sign-in: straight to checkout on that account
+              // (the link's code says whose it is), then on to the job they tapped.
+              <button className="pw-cta" disabled={checkoutLoading !== null} onClick={() => {
+                capture("pro_clicked", { billing: "monthly", signed_in: false, from: "alert_link", direct: true });
+                handleSubscribe("monthly", new URLSearchParams(window.location.search).get("alert"));
+              }}>
+                {checkoutLoading ? "Redirecting…" : ctaLabel}
+              </button>
             ) : (
               // Signed out: straight to Stripe. Checkout works without an account (Stripe takes the
               // email; the account is made after payment and /welcome signs them in).
               <button className="pw-cta" onClick={() => { capture("pro_clicked", { billing: "monthly", signed_in: false }); handleSubscribe(); }} disabled={checkoutLoading !== null}>
-                {checkoutLoading ? "Redirecting…" : "Get Pro"}
+                {checkoutLoading ? "Redirecting…" : ctaLabel}
               </button>
             )}
             {!isSubscribed && <Link href="/jobs" className="pw-later">Maybe later</Link>}
@@ -364,7 +372,7 @@ export default function PricingPage() {
         <section className="ss-faq pp-faq">
           <h2 className="ss-h2">Questions</h2>
           {[
-            ["How much is Pro?", "$4.99 a month. Alerts are free for your first 3 days; after that, Pro lets you open every alert and see the 48-hour recent postings feed. It renews monthly until you cancel."],
+            ["How much is Pro?", "$4.99 a month, after a 7-day free trial if you've never had Pro before. Alerts are free for your first 3 days; after that, Pro lets you open every alert and see the 48-hour recent postings feed. It renews monthly until you cancel."],
             ["Can I cancel anytime?", "Yes. Cancel from your account settings at any time. You keep access until the end of your billing period."],
             ["How do text alerts work?", "Add a phone number in your alert settings. When a new posting matches your preferences, you get a text with the role, the bank and a direct link to apply. Alerts are free for everyone with an account. For your first 3 days you can open every one; after that, opening them takes Pro."],
             ["What does the recent postings feed include?", `Every role posted in the last 48 hours across all ${FIRM_LABEL} firms, updated around the clock.`],

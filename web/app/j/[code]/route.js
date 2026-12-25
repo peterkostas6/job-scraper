@@ -26,6 +26,19 @@ async function alertLinkLocked(userId) {
   }
 }
 
+// Back from paying on an alert link's checkout (app/api/checkout): the job opens even if Stripe's
+// webhook hasn't marked the account Pro yet, as long as this session paid for this account.
+async function justPaid(sessionId, userId) {
+  if (!sessionId || !/^cs_[A-Za-z0-9_]+$/.test(sessionId) || !userId) return false;
+  try {
+    const { default: Stripe } = await import("stripe");
+    const session = await new Stripe(process.env.STRIPE_SECRET_KEY).checkout.sessions.retrieve(sessionId);
+    return session.status === "complete" && session.metadata?.clerkUserId === userId;
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(request, { params }) {
   const home = new URL("/", request.url);
   try {
@@ -40,7 +53,9 @@ export async function GET(request, { params }) {
       : await sql`SELECT link, user_id, source FROM short_links WHERE code = ${params.code}`;
     const row = rows[0];
     if (!row) return Response.redirect(home, 302);
-    const locked = (row.source === "sms" || row.source === "email") && (await alertLinkLocked(row.user_id));
+    const paidNow = await justPaid(new URL(request.url).searchParams.get("session_id"), row.user_id);
+    const locked = !paidNow && (row.source === "sms" || row.source === "email") && (await alertLinkLocked(row.user_id));
+    if (paidNow) await captureServer(row.user_id, "alert_checkout_paid", { source: row.source });
     if (counted) await captureServer(row.user_id, "job_link_clicked", { source: row.source || "sms", link: row.link, bank_site: new URL(row.link).hostname, from_alert: true, locked });
     if (locked) {
       const pay = new URL("/pricing", request.url);

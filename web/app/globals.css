@@ -2973,7 +2973,7 @@ footer {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
 
   /* ---- LAYOUT ---- */
   .app-layout {
@@ -3411,7 +3411,7 @@ footer {
   .nav-menu-btn { display: flex; }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .homepage { padding: 0 var(--space-sm); }
   .logo-text { display: none; }
   .hero-notif-text { font-size: 0.78rem; }
@@ -4523,7 +4523,7 @@ footer {
   .h-plans-copy { padding-right: 0; }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .h-hero { padding: calc(56px + var(--space-xl)) var(--space-sm) var(--space-xl); }
   .h-title { font-size: 2.45rem; }
   .h-sub { font-size: 1rem; }
@@ -4654,7 +4654,7 @@ footer {
 button.about-cta-secondary { font-family: inherit; cursor: pointer; }
 .about-ctas .h-cta { padding: 0.7rem 1.4rem; font-size: 0.9rem; }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .welcome-banner.alerts-callout { position: relative; flex-direction: column; align-items: stretch; gap: 0.85rem; padding: 1rem 1.1rem; }
   .welcome-banner.alerts-callout .welcome-title { padding-right: 1.5rem; }
   .welcome-actions .alerts-callout-cta { flex: 1; justify-content: center; padding: 0.7rem 1rem; font-size: 0.9rem; }
@@ -4793,7 +4793,7 @@ button.about-cta-secondary { font-family: inherit; cursor: pointer; }
   color: var(--text-secondary);
 }
 .al-contact .al-link { flex-shrink: 0; }
-@media (max-width: 768px) { .al-contact { margin-left: 1.1rem; } }
+@media (max-width: 900px) { .al-contact { margin-left: 1.1rem; } }
 
 .al-save {
   position: sticky;
@@ -4844,7 +4844,7 @@ button.about-cta-secondary { font-family: inherit; cursor: pointer; }
   .al-grid { grid-template-columns: 1fr; }
   .al-preview { position: static; }
 }
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .al-status { flex-wrap: wrap; }
   .al-quota { width: 100%; text-align: left; padding-left: calc(10px + 0.9rem); }
   .al-quota-dots { justify-content: flex-start; }
@@ -5227,7 +5227,7 @@ input, select { border-radius: 12px; }
   .ss-step-flip .ss-step-copy { order: 0; }
   .ss-plans { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .ss-hero { padding-top: 3.5rem; }
   .ss-sub { font-size: 1.02rem; }
   .ss-section { padding-top: 5rem; }
@@ -5413,7 +5413,7 @@ input, select { border-radius: 12px; }
 
 .pp-faq { padding: 6rem 0 0; margin: 0 auto; }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .pp-head { padding-top: 3rem; }
   .pp-plans { grid-template-columns: minmax(0, 1fr); }
   .pp-plan { padding: 1.6rem; }
@@ -5432,14 +5432,14 @@ input, select { border-radius: 12px; }
 .ss-mini-list b, .sidebar-bank, .gate-job span, .st-chip { display: inline-flex; align-items: center; gap: 0.4rem; }
 .sidebar-bank { gap: 0.55rem; min-width: 0; }
 .about-bank-card { justify-content: flex-start; gap: 0.65rem; }
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .job-row { padding-left: 3.5rem; }
   .job-logo { position: absolute; left: 1rem; top: 0.9rem; }
   .lb-logo.bank-logo { border-radius: 9px; }
 }
 
 /* Desktop hero sized like launchthen.com so the Latest roles table shows without scrolling */
-@media (min-width: 769px) {
+@media (min-width: 901px) {
   .ss-hero { padding: 2.75rem 1.5rem 0; }
   .ss-pill { margin-bottom: 1.1rem; }
   .ss-title { max-width: 16ch; font-size: clamp(2.4rem, 4.6vw, 3.9rem); line-height: 1.06; letter-spacing: -0.03em; }
@@ -5451,7 +5451,7 @@ input, select { border-radius: 12px; }
 
 /* ---- Phones, /jobs: filter bar + bottom filter panel + leaderboard-style rows ---- */
 .mfb, .mfs-wrap, .job-meta-mobile, .nav-link-mobile-only { display: none; }
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .mobile-top-bar-replaced, .filters-toggle-mobile { display: none; }
   .nav-link-mobile-only { display: flex; border: none; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
   .mfb { display: block; padding: 0.75rem 1rem 0; }
@@ -5497,7 +5497,7 @@ input, select { border-radius: 12px; }
 
 /* Latest roles: same width as the launchthen.com leaderboard (1100px container; on wide
    screens it spans the container plus about a fifth of the remaining space to each edge). */
-@media (min-width: 769px) {
+@media (min-width: 901px) {
   .ss-shot { max-width: 1100px; }
 }
 @media (min-width: 1280px) {
@@ -5615,7 +5615,7 @@ input, select { border-radius: 12px; }
 }
 
 /* Follow through + staging: the phone filter panel overshoots slightly and settles; the page behind dims in */
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .mfs { animation: pp-sheet-up 300ms var(--ease-spring); }
   .mfs-shade { animation: pp-fade 200ms ease-out; }
 }
@@ -5868,7 +5868,7 @@ footer a, .footer a { color: var(--pp-cream); }
 .rl-fine .paywall-link { color: var(--pp-cream); text-decoration: underline; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 .rl-browse { margin: 0; text-align: center; font-size: 0.88rem; color: rgba(244, 237, 224, 0.7); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 768px) { .rl-mark { text-decoration-thickness: 3px; text-underline-offset: 5px; } }
+@media (max-width: 900px) { .rl-mark { text-decoration-thickness: 3px; text-underline-offset: 5px; } }
 
 /* App pages fill the screen: nav, sidebar and content run edge to edge */
 .nav-inner { max-width: none; }
@@ -5897,7 +5897,7 @@ footer a, .footer a { color: var(--pp-cream); }
 @keyframes pp-toast-in { from { transform: translate(-50%, 24px) scale(0.92); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pp-toast { animation: none; } }
 /* Alerts on phones: settings only, no preview panel */
-@media (max-width: 768px) { .al-preview { display: none; } }
+@media (max-width: 900px) { .al-preview { display: none; } }
 
 /* ---- /start: sell first, then phone, then trial ---- */
 .st-main-wide { max-width: 1040px; }
@@ -6067,8 +6067,8 @@ footer a, .footer a { color: var(--pp-cream); }
 .job-row-locked:hover .job-unlock { background: var(--pp-coral-hover); }
 .job-row-locked .job-posted { color: var(--pp-coral); font-weight: 700; }
 .job-unlock-phone { display: none; }
-@media (max-width: 768px) { .job-unlock-phone { display: inline-flex; flex: none; } }
-@media (max-width: 768px) {
+@media (max-width: 900px) { .job-unlock-phone { display: inline-flex; flex: none; } }
+@media (max-width: 900px) {
   .job-row-locked .job-lock-icon, .job-row-locked .job-title .ss-new { display: none; }
   .job-row-locked .job-index { color: inherit; }
 }
@@ -6367,7 +6367,7 @@ footer a, .footer a { color: var(--pp-cream); }
   .alx-body { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2.25rem; }
   .alx-body > .alx-col + .alx-col { padding-left: 2.25rem; border-left: 1px solid rgba(20, 33, 61, 0.12); }
 }
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .mfb:has(.mfb-alerts) { display: flex; gap: 0.5rem; align-items: stretch; }
   .mfb:has(.mfb-alerts) .mfb-bar { flex: 1; min-width: 0; }
   .mfb-alerts { min-height: 0; border-radius: 12px; padding: 0 0.85rem; }
@@ -6990,7 +6990,7 @@ footer a, .footer a { color: var(--pp-cream); }
 
 /* ---- Desktop Browse: one Filters button + the phone filter panel as a centered window ---- */
 .dfb, .dfb-mode { display: none; }
-@media (min-width: 769px) {
+@media (min-width: 901px) {
   .filters:has(.dfb) { align-items: center; }
   .filters:has(.dfb) > .filter-dropdown { display: none; }
   .dfb {
@@ -7042,7 +7042,7 @@ footer a, .footer a { color: var(--pp-cream); }
   .mfs-go { min-height: 46px; padding: 0 1.5rem; border: 0; border-radius: 999px; background: var(--pp-coral); color: var(--pp-navy); font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
   .mfs-go:hover { background: var(--pp-coral-hover); }
 }
-@media (min-width: 769px) { .mfs { width: min(680px, 92vw); } .mfs-banks:not(.mfs-areas):not(.mfs-grid) .mfs-bank { width: 80px; } }
+@media (min-width: 901px) { .mfs { width: min(680px, 92vw); } .mfs-banks:not(.mfs-areas):not(.mfs-grid) .mfs-bank { width: 80px; } }
 
 /* Phones: iPhone Safari zooms into any text field under 16px when it's tapped (Request a bank,
    City in Filters, club inquiry, alert settings). 16px everywhere stops the zoom. */
@@ -7605,3 +7605,101 @@ html.in-app body { min-height: 100svh; }
 .apro-legal { align-items: center; }
 .apro-legal a, .apro-legal button { white-space: nowrap; }
 .ob-mid > .ob-plan, .ob-mid > .ob-cmp, .ob-mid > .ob-pay-head { flex-shrink: 0; }
+
+/* ==========================================================================
+   Phone website: light, with navy accents (Pete chose option A, 2026-12-24)
+   Phones only (≤768px) and never inside the iPhone app (.in-app keeps its navy app look).
+   White page, navy ink, hairline dividers, flat full-width rows; coral only on the main
+   call to action and "new" times. Desktop is unchanged.
+   ========================================================================== */
+@media (max-width: 900px) {
+  html:not(.in-app) {
+    --cream: #FFFFFF;
+    --white: #FFFFFF;
+    --text-primary: #14213D;
+    --text-secondary: #5B6475;
+    --text-muted: #6B7280;
+    --border: #E7E3DA;
+    --border-strong: #DCD7CC;
+    --ss-ink: #14213D;
+    --ss-glow: transparent;
+    --lt-soft: #F6F4EF;
+    background: #FFFFFF;
+  }
+  html:not(.in-app) body { --grid-line: transparent; color: #14213D; background: #FFFFFF; }
+
+  /* Cream surfaces become plain white sections with hairline borders */
+  html:not(.in-app) :is(.ss-card, .lb, .jobs-list, .welcome-banner, .st-option, .pricing-card, .paywall-plan, .paywall-unlocks,
+    .al-card, .al-status, .al-preview, .about-feature, .about-bank-card, .ss-notif, .ss-applied, .mfb-bar, .search-bar, .filter-dropdown,
+    .mobile-bank-select, .st-input, .h-quote, .h-plan, .ss-close, .gate-card, .saved-toggle) {
+    --text-secondary: #5B6475; --text-muted: #6B7280; --border: #E7E3DA; --border-strong: #DCD7CC;
+    background: #FFFFFF; box-shadow: none;
+  }
+  html:not(.in-app) :is(.ss-card, .h-quote, .h-plan, .about-feature, .about-bank-card, .al-card, .st-option, .pricing-card, .paywall-plan, .gate-card) { border: 1px solid #E7E3DA; }
+  html:not(.in-app) .ss-card-tint { background: var(--lt-soft); }
+  html:not(.in-app) .ss-plan-dark { background: #FFFFFF; box-shadow: 0 0 0 2px #14213D; }
+
+  /* Headlines: solid navy, not the cream gradient */
+  html:not(.in-app) :is(.ss-title, .ss-h2, .st-q, .st-result-title, .al-title, .alerts-intro-title, .about-title, .about-heading,
+    .pricing-hero-title, .pricing-faq-title, .paywall-title, .gate-title, .notif-title, .new-postings-page-title, .rl-title, .pw-title) {
+    background: none; -webkit-background-clip: initial; background-clip: initial; color: #14213D;
+  }
+  html:not(.in-app) :is(.ss-sub, .ss-lead, p.ss-lead, .ss-discover, .ss-logos-label, .ss-snapshot, .ss-note, .ss-eyebrow) { color: #5B6475; }
+  html:not(.in-app) .ss-sub { font-family: inherit; letter-spacing: 0; }
+  html:not(.in-app) .ss-discover { color: #14213D; font-family: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* Header: white bar, logo + wordmark on the left, one action, menu */
+  html:not(.in-app) nav { background: rgba(255, 255, 255, 0.96); border-bottom: 1px solid #E7E3DA; backdrop-filter: saturate(1.4) blur(10px); }
+  html:not(.in-app) :is(.logo-text, .nav-link, .nav-link-new, .nav-signin, .nav-menu-btn) { color: #14213D; }
+  html:not(.in-app) .logo-text { display: inline; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.01em; }
+  html:not(.in-app) .nav-title { display: none; }
+  html:not(.in-app) .nav-link:hover, html:not(.in-app) .nav-link-active { background: #F1EEE7; color: #14213D; }
+  html:not(.in-app) .nav-signin { border-color: #DCD7CC; }
+  html:not(.in-app) .nav-center { background: #FFFFFF; border-color: #E7E3DA; }
+
+  /* Buttons: coral stays for the main action; quiet buttons are outlined navy */
+  html:not(.in-app) :is(.nav-cta, .h-cta, .ss-btn, .ss-btn-blue, .st-next, .st-cta, .alerts-callout-cta, .gate-cta, .modal-cta-primary,
+    .pricing-cta-primary, .paywall-plan-cta-primary, .pw-cta, .locked-cta) { box-shadow: none; border-radius: 12px; }
+
+  /* Job lists: flat, full width, hairline dividers (no floating cream card on a grid) */
+  html:not(.in-app) .jobs-list { border-radius: 0; border: 0; margin-left: 0; margin-right: 0; }
+  html:not(.in-app) .jobs-list .job-row { background: #FFFFFF; border-bottom: 1px solid #E7E3DA; }
+  html:not(.in-app) .jobs-list .job-row:hover, html:not(.in-app) .jobs-list .job-row:active { background: var(--lt-soft); }
+  html:not(.in-app) .job-title { color: #14213D; }
+  html:not(.in-app) .job-meta-mobile, html:not(.in-app) .job-location, html:not(.in-app) .job-posted { color: #5B6475; }
+  html:not(.in-app) .job-badge { background: transparent; color: #5B6475; padding: 0; font-size: 0.72rem; letter-spacing: 0.02em; }
+  html:not(.in-app) .job-posted-new, html:not(.in-app) .locked-group .job-row-locked .job-posted { color: #C8402F; }
+
+  /* Locked last 48 hours: a quiet strip, not a big tinted card */
+  html:not(.in-app) .locked-group { margin: 0; border-radius: 0; background: var(--lt-soft); box-shadow: none; border-bottom: 1px solid #E7E3DA; }
+  html:not(.in-app) .locked-group .job-row-locked { border-bottom: 1px solid #E7E3DA; }
+  html:not(.in-app) .locked-group .job-locked-title { background: #E2DDD2; }
+  html:not(.in-app) .locked-cta { display: inline-flex; min-height: 0; margin: 0 0 0 auto; padding: 0; border-radius: 0; background: none; color: #14213D; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  html:not(.in-app) .locked-head { padding: 0.9rem 1rem; }
+
+  /* Filters bar: a search-style field */
+  html:not(.in-app) .mfb { padding: 0.75rem 1rem 0.5rem; }
+  html:not(.in-app) .mfb-bar { border: 1.5px solid #E7E3DA; border-radius: 999px; box-shadow: none; min-height: 48px; }
+
+  /* Bottom bar: flat, plain icons, no raised button; the current tab gets a short coral line */
+  html:not(.in-app) .tabbar { background: rgba(255, 255, 255, 0.97); border-top: 1px solid #E7E3DA; box-shadow: none; backdrop-filter: saturate(1.4) blur(10px); }
+  html:not(.in-app) .tabbar .tab { color: #6B7280; position: relative; }
+  html:not(.in-app) .tabbar .tab.is-on { color: #14213D; background: none; }
+  html:not(.in-app) .tabbar .tab.is-on::before { content: ""; position: absolute; top: 0; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 2px 2px; background: #FF6B5B; }
+  html:not(.in-app) .tabbar .tab svg { fill: none; stroke: currentColor; }
+  html:not(.in-app) .tabbar .tab-main .tab-main-dot { background: none; box-shadow: none; transform: none; width: auto; height: auto; color: inherit; margin: 0; }
+  html:not(.in-app) .tabbar .tab-main { color: #6B7280; }
+  html:not(.in-app) .tabbar .tab-main.is-on { color: #14213D; }
+
+  /* Logo, account icon, filter chips, Alerts label: navy on white */
+  html:not(.in-app) nav .logo-icon { content: url("/logo-mark-ink.svg"); }
+  html:not(.in-app) .nav-acct { color: #14213D; }
+  html:not(.in-app) .mfb-chip { background: #FFFFFF; color: #14213D; box-shadow: inset 0 0 0 1.5px #DCD7CC; }
+  html:not(.in-app) .mfb-chip.is-on { background: #14213D; color: #FFFFFF; box-shadow: none; }
+  html:not(.in-app) .tabbar .tab-main > span:last-child { color: inherit; }
+  html:not(.in-app) .ss-discover, html:not(.in-app) .ss-discover * { color: #14213D; }
+
+  /* Footer */
+  html:not(.in-app) footer { background: var(--lt-soft); border-top: 1px solid #E7E3DA; color: #5B6475; }
+  html:not(.in-app) footer :is(.footer-brand, a) { color: #14213D; }
+}
